@@ -63,12 +63,12 @@
 
 ## Why WinRust
 
-<p align="center"><b>185×</b> faster search · <b>46 MB</b> shell memory · <b>13</b> styles · <b>14</b> languages</p>
+<p align="center"><b>1,000×</b> faster search · <b>88 MB</b> shell memory · <b>13</b> styles · <b>14</b> languages</p>
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>Fast</b><br>A folder window opens in 60 ms instead of 420 ms; a search over the whole C: drive takes 45 ms (<a href="#benchmark">measurements</a>).</td>
-<td width="33%" valign="top"><b>Light</b><br>The whole shell takes 46 MB of memory; explorer.exe took 366 MB.</td>
+<td width="33%" valign="top"><b>Fast</b><br>A folder window opens in 200 ms instead of 470 ms; a search over the whole C: drive takes 67 ms (<a href="#benchmark">measurements</a>).</td>
+<td width="33%" valign="top"><b>Light</b><br>The whole shell takes 88 MB of memory; explorer.exe took 366 MB.</td>
 <td width="33%" valign="top"><b>Native</b><br>Small Win32 programs: no .NET, no Electron.</td>
 </tr>
 <tr>
@@ -309,35 +309,35 @@ Turn on **Transparent preview background** in the bar settings (transparency sec
 
 One-off measurements on one machine (Windows 11 IoT Enterprise 10.0.26300, RTX 4060 Laptop, NTFS). Treat them as orders of magnitude, not lab numbers.
 
-<p align="center"><img src="docs/screenshots/benchmark.webp" alt="WinRust benchmark chart: 185× faster file search, 64× faster ZIP packing, 8× less shell memory and 7× faster folder windows than Windows" width="100%"></p>
+<p align="center"><img src="docs/screenshots/benchmark.webp" alt="WinRust benchmark chart: 1,000× faster file search, 93× faster ZIP packing, 4.2× less shell memory and 2.3× faster folder windows than Windows" width="100%"></p>
 
 | What | Windows | WinRust | Difference |
 |---|---:|---:|---:|
-| File search over all of C: (`dir /s` vs rust-search) | 8,340 ms | 45 ms | **185×** |
-| Open a folder window | 420 ms | 60 ms | **7×** |
-| Shell memory (four shell processes vs explorer.exe) | 366 MB | 46 MB | **8×** |
-| Pack 5,000 files into a ZIP | 48.4 s | 0.75 s | **64×** |
+| File search over all of C: (`dir /s` vs rust-search) | 68,600 ms | 67 ms | **1,000×** |
+| Open a folder window | 470 ms | 200 ms | **2.3×** |
+| Shell memory (four shell processes vs explorer.exe) | 366 MB | 88 MB | **4.2×** |
+| Pack 5,000 files into a ZIP | 69.1 s | 0.74 s | **93×** |
 
-In short: **61–99% faster or smaller in the size/speed tests, equal on idle CPU and on copying one big file.**
+In short: **57–99.9% faster or lighter in the speed and memory tests; copying one big file is about equal. The file manager's exe is 30% larger than explorer.exe, and the bar uses slightly more idle CPU than Explorer.**
 
 <details>
 <summary><b>All benchmark rows, caveats, and background load</b></summary>
 
 | What | Windows | WinRust | Difference |
 |---|---|---|---|
-| File search (rust-search over all of C: vs `dir /s` over one folder) | 8,340 ms | 45 ms | **185×** · 99.5% faster |
-| Same vs `Get-ChildItem -Recurse` | 16,200 – 28,600 ms | 45 ms | **360–636×** · 99.7–99.8% faster |
-| Open a folder window (rust-explorer, median of 5 runs) | 420 ms | 60 ms | **7×** · 86% faster |
-| Shell memory (topbar + rust-explorer + rs-shell + reshell vs explorer.exe) | 366 MB | 46 MB | **8×** · 87% less |
-| Same, plus the search index (53 MB) | 366 MB | 99 MB | **3.7×** · 73% less |
-| File manager binary size (now with ZIP and 7z inside) | 3,280 KB | 1,284 KB | **2.6×** · 61% smaller |
-| Task manager binary size | 5,791 KB | 1,186 KB | **4.9×** · 80% smaller |
-| Idle CPU of the bar (topbar after optimization, % of one core) | 0.00–0.10% (explorer) | 0.05–0.10% | on par with Explorer |
-| Copy 5,000 small files, ~160 MB (rust-explorer: IFileOperation, Explorer's engine, vs its own copier) | 16.3 s | 2.3 s | **7×** · 86% faster |
-| Copy one 1 GB file (same) | 0.58 s | 0.60 s | equal |
-| Pack the same 5,000 files into ZIP (`Compress-Archive` vs rust-explorer's Compress to ZIP) | 48.4 s | 0.75 s | **64×** · 98% faster |
+| File search over all of C: (`dir /s` vs rust-search) | 68,600 ms | 67 ms | **1,000×** · 99.9% faster |
+| Same vs `Get-ChildItem -Recurse` | 66,900 ms | 67 ms | **1,000×** · 99.9% faster |
+| Open a folder window (rust-explorer, median of 3 runs) | 470 ms | 200 ms | **2.3×** · 57% faster |
+| Shell memory (topbar + rust-explorer + rs-shell + reshell vs explorer.exe) | 366 MB | 88 MB | **4.2×** · 76% less |
+| Same, plus the search index (60 MB) | 366 MB | 148 MB | **2.5×** · 60% less |
+| File manager binary size (now with ZIP and 7z inside) | 3,341 KB | 4,342 KB | **30% larger** |
+| Task manager binary size | 5,991 KB | 2,071 KB | **2.9×** · 65% smaller |
+| Idle CPU of the bar (topbar after optimization, % of one core) | 0.00–0.10% (explorer) | 0.30–0.36% | slightly more than Explorer |
+| Copy 5,000 small files, ~160 MB (rust-explorer: IFileOperation, Explorer's engine, vs its own copier) | 38.1 s | 6.7 s | **5.7×** · 83% faster |
+| Copy one 1 GB file (same) | 0.52 s | 0.44 s | about equal |
+| Pack the same 5,000 files into ZIP (`Compress-Archive` vs rust-explorer's Compress to ZIP) | 69.1 s | 0.74 s | **93×** · 99% faster |
 
-In short: **61–99% faster or smaller in the size/speed tests, equal on idle CPU and on copying one big file.** Caveats: rs searches a ready-made MFT index (it pays 53 MB of memory for that), while `dir` and PowerShell walk the disk from scratch; explorer.exe was still running with its windows during the test, so the memory gain is slightly overstated; Windows Search and the stock Task Manager were not compared. The copy and ZIP runs (`cargo test -p rust-explorer --release bench -- --ignored`) were single runs on data that was just written, so both sides read from the memory cache; our ZIP was slightly bigger (0.9 MB vs 0.7 MB) because each file is compressed on its own core.
+In short: **57–99.9% faster or lighter in the speed and memory tests; copying one big file is about equal. The file manager's exe is 30% larger than explorer.exe, and the bar uses slightly more idle CPU than Explorer.** Caveats: rs searches a ready-made MFT index (it pays 60 MB of memory for that), while `dir` and PowerShell walk the disk from scratch; WinRust has since replaced the shell on this machine, so explorer.exe's memory and idle CPU are from an earlier run; a folder window is timed from the launch command until it is visible; Windows Search and the stock Task Manager were not compared. The copy and ZIP runs (`cargo test -p rust-explorer --release bench -- --ignored`) were single runs on data that was just written, so both sides read from the memory cache; the two ZIPs came out the same size (0.78 MB).
 
 ### Background load
 

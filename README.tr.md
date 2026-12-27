@@ -63,10 +63,10 @@
 
 ## Neden WinRust?
 
-**185 kat** daha hızlı arama · Kabuk için **46 MB** bellek · **13** stil · **14** dil
+**1.000 kat** daha hızlı arama · Kabuk için **88 MB** bellek · **13** stil · **14** dil
 
-- **Hızlı.** Klasör penceresi 420 ms yerine 60 ms’de açılır. C: sürücüsünün tamamında arama 45 ms sürer. [Ölçümlere bakın](#performans-ölçümleri).
-- **Hafif.** Kabuğun tamamı 46 MB bellek kullanır. Testte explorer.exe 366 MB kullandı.
+- **Hızlı.** Klasör penceresi 470 ms yerine 200 ms’de açılır. C: sürücüsünün tamamında arama 67 ms sürer. [Ölçümlere bakın](#performans-ölçümleri).
+- **Hafif.** Kabuğun tamamı 88 MB bellek kullanır. Testte explorer.exe 366 MB kullandı.
 - **Yerel uygulamalar.** Küçük Win32 programları .NET veya Electron gerektirmez.
 - **Geri alınabilir ayarlar.** Her değer değiştirilmeden önce kaydedilir ve kaldırma sırasında geri yüklenir. Tek düğmeyle tüm bileşenleri kaldırabilirsiniz.
 - **Kişiselleştirme.** Liquid Glass efektli Oxid (BETA) dâhil on üç stil arasından seçim yapın, görünümlerinizi kaydedin, dilediğiniz rengi seçin ve çubuğu ekranın istediğiniz kenarına taşıyın. 14 dil desteklenir.
@@ -324,39 +324,37 @@ Alt+Tab ve görev çubuğu pencere önizlemelerinin kenarlarını yarı saydam y
 
 Ölçümler tek bir bilgisayarda (Windows 11 IoT Enterprise 10.0.26300, RTX 4060 Laptop, NTFS) yapıldı. Sonuçlar performans farkının yaklaşık büyüklüğünü gösterir. Kontrollü laboratuvar ölçümleri değildir.
 
-![Projenin karşılaştırma grafiği. Dosya aramada 185 kat, ZIP oluşturmada 64 kat, klasör açmada 7 kat hız ve yaklaşık sekizde bir kabuk belleği kullanımı.](docs/screenshots/benchmark.webp)
+![Projenin karşılaştırma grafiği. Dosya aramada 1.000 kat, ZIP oluşturmada 93 kat, klasör açmada 2,3 kat hız ve yaklaşık dörtte bir kabuk belleği kullanımı.](docs/screenshots/benchmark.webp)
 
 | Ölçüm | Windows | WinRust | Fark |
 |---|---:|---:|---:|
-| C: sürücüsünün tamamında dosya arama (`dir /s` ve rust-search) | 8.340 ms | 45 ms | **185×** |
-| Klasör penceresi açma | 420 ms | 60 ms | **7×** |
-| Kabuk belleği (explorer.exe ve dört kabuk işlemi) | 366 MB | 46 MB | **8×** |
-| 5.000 dosyayı ZIP arşivine ekleme | 48,4 s | 0,75 s | **64×** |
+| C: sürücüsünün tamamında dosya arama (`dir /s` ve rust-search) | 68.600 ms | 67 ms | **1.000×** |
+| Klasör penceresi açma | 470 ms | 200 ms | **2,3×** |
+| Kabuk belleği (explorer.exe ve dört kabuk işlemi) | 366 MB | 88 MB | **4,2×** |
+| 5.000 dosyayı ZIP arşivine ekleme | 69,1 s | 0,74 s | **93×** |
 
-Proje ekibinin özetine göre hız ve boyut testlerinde %61–99 iyileşme görüldü. Boştaki işlemci kullanımı ve tek bir büyük dosyanın kopyalanması benzer sonuç verdi.
-
-> **Çevirmen notu.** Kaynaktaki özet tablo aramayı tüm C: sürücüsü üzerinden tanımlıyor. Ayrıntılı tabloda ise `dir /s` komutunun yalnızca bir klasörde çalıştırıldığı belirtiliyor. 185 katlık farkı değerlendirirken bu ayrımı dikkate alın.
+Hız ve bellek testlerinde %57–99,9 iyileşme görüldü. Tek bir büyük dosyanın kopyalanması yaklaşık eşit sonuç verdi. Dosya yöneticisinin exe dosyası explorer.exe’den %30 daha büyüktür ve çubuk boşta Explorer’dan biraz daha fazla işlemci kullanır.
 
 <details>
 <summary><b>Tüm ölçümler, testlerin sınırlamaları ve arka plan yükü</b></summary>
 
 | Ölçüm | Windows | WinRust | Fark |
 |---|---|---|---|
-| Dosya arama (tek klasörde `dir /s`, tüm C: sürücüsünde rust-search) | 8.340 ms | 45 ms | **185×** · %99,5 daha hızlı |
-| Aynı arama, `Get-ChildItem -Recurse` ile karşılaştırma | 16.200 – 28.600 ms | 45 ms | **360–636×** · %99,7–99,8 daha hızlı |
-| Klasör penceresi açma (rust-explorer, 5 denemenin ortancası) | 420 ms | 60 ms | **7×** · %86 daha hızlı |
-| Kabuk belleği (explorer.exe ile topbar + rust-explorer + rs-shell + reshell) | 366 MB | 46 MB | **8×** · %87 daha az |
-| Arama dizini de dâhil (53 MB) | 366 MB | 99 MB | **3,7×** · %73 daha az |
-| Dosya yöneticisinin çalıştırılabilir dosya boyutu (ZIP ve 7z dâhil) | 3.280 KB | 1.284 KB | **2,6×** · %61 daha küçük |
-| Görev yöneticisinin çalıştırılabilir dosya boyutu | 5.791 KB | 1.186 KB | **4,9×** · %80 daha küçük |
-| Çubuğun boştaki işlemci kullanımı (iyileştirme sonrası topbar, tek çekirdek yüzdesi) | %0,00–0,10 (explorer) | %0,05–0,10 | Explorer ile aynı düzeyde |
-| 5.000 küçük dosya kopyalama, yaklaşık 160 MB (rust-explorer içinde Explorer’ın IFileOperation motoru ve yerleşik kopyalayıcı) | 16,3 s | 2,3 s | **7×** · %86 daha hızlı |
-| Aynı yöntemle 1 GB’lık tek dosya kopyalama | 0,58 s | 0,60 s | eşit |
-| Aynı 5.000 dosyayı ZIP’e ekleme (`Compress-Archive` ve rust-explorer’ın ZIP olarak sıkıştır komutu) | 48,4 s | 0,75 s | **64×** · %98 daha hızlı |
+| C: sürücüsünün tamamında dosya arama (`dir /s` ve rust-search) | 68.600 ms | 67 ms | **1.000×** · %99,9 daha hızlı |
+| Aynı arama, `Get-ChildItem -Recurse` ile karşılaştırma | 66.900 ms | 67 ms | **1.000×** · %99,9 daha hızlı |
+| Klasör penceresi açma (rust-explorer, 3 denemenin ortancası) | 470 ms | 200 ms | **2,3×** · %57 daha hızlı |
+| Kabuk belleği (explorer.exe ile topbar + rust-explorer + rs-shell + reshell) | 366 MB | 88 MB | **4,2×** · %76 daha az |
+| Arama dizini de dâhil (60 MB) | 366 MB | 148 MB | **2,5×** · %60 daha az |
+| Dosya yöneticisinin çalıştırılabilir dosya boyutu (ZIP ve 7z dâhil) | 3.341 KB | 4.342 KB | **%30 daha büyük** |
+| Görev yöneticisinin çalıştırılabilir dosya boyutu | 5.991 KB | 2.071 KB | **2,9×** · %65 daha küçük |
+| Çubuğun boştaki işlemci kullanımı (iyileştirme sonrası topbar, tek çekirdek yüzdesi) | %0,00–0,10 (explorer) | %0,30–0,36 | Explorer’dan biraz fazla |
+| 5.000 küçük dosya kopyalama, yaklaşık 160 MB (rust-explorer içinde Explorer’ın IFileOperation motoru ve yerleşik kopyalayıcı) | 38,1 s | 6,7 s | **5,7×** · %83 daha hızlı |
+| Aynı yöntemle 1 GB’lık tek dosya kopyalama | 0,52 s | 0,44 s | yaklaşık eşit |
+| Aynı 5.000 dosyayı ZIP’e ekleme (`Compress-Archive` ve rust-explorer’ın ZIP olarak sıkıştır komutu) | 69,1 s | 0,74 s | **93×** · %99 daha hızlı |
 
-**Testlerin sınırları.** rs, bellekte 53 MB yer kaplayan hazır bir MFT dizininde arama yapar. `dir` ve PowerShell diski baştan tarar. Test sırasında explorer.exe pencereleriyle birlikte açık kaldığından bellek kazancı biraz yüksek görünür. Windows Search ve Windows’un kendi Görev Yöneticisi ile doğrudan karşılaştırma yapılmadı.
+**Testlerin sınırları.** rs, bellekte 60 MB yer kaplayan hazır bir MFT dizininde arama yapar. `dir` ve PowerShell diski baştan tarar. WinRust o zamandan beri bu bilgisayarda kabuğun yerini aldığından explorer.exe’nin bellek ve boştaki işlemci değerleri önceki ölçümden alınmıştır. Klasör penceresi, başlatma komutundan ekranda görünene kadar ölçülür. Windows Search ve Windows’un kendi Görev Yöneticisi ile doğrudan karşılaştırma yapılmadı.
 
-Kopyalama ve ZIP testleri (`cargo test -p rust-explorer --release bench -- --ignored`) yeni yazılmış verilerle birer kez çalıştırıldı. Her iki taraf da verileri bellek önbelleğinden okudu. WinRust her dosyayı ayrı bir çekirdekte sıkıştırdığından ZIP dosyası biraz daha büyük oldu (0,7 MB’a karşı 0,9 MB).
+Kopyalama ve ZIP testleri (`cargo test -p rust-explorer --release bench -- --ignored`) yeni yazılmış verilerle birer kez çalıştırıldı. Her iki taraf da verileri bellek önbelleğinden okudu. İki ZIP dosyası da aynı boyuttadır (0,78 MB).
 
 ### Arka plan yükü
 

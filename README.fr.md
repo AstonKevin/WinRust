@@ -59,12 +59,12 @@
 
 ## Pourquoi WinRust
 
-<p align="center"><b>185×</b> recherche plus rapide · <b>46 Mo</b> de shell · <b>13</b> styles · <b>14</b> langues</p>
+<p align="center"><b>1 000×</b> recherche plus rapide · <b>88 Mo</b> de shell · <b>13</b> styles · <b>14</b> langues</p>
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>Rapide</b><br>Une fenêtre de dossier s’ouvre en 60 ms au lieu de 420 ms ; une recherche sur tout le disque C: prend 45 ms (<a href="#banc-dessai">mesures</a>).</td>
-<td width="33%" valign="top"><b>Léger</b><br>Le shell complet utilise 46 Mo de mémoire, contre 366 Mo pour explorer.exe.</td>
+<td width="33%" valign="top"><b>Rapide</b><br>Une fenêtre de dossier s’ouvre en 200 ms au lieu de 470 ms ; une recherche sur tout le disque C: prend 67 ms (<a href="#banc-dessai">mesures</a>).</td>
+<td width="33%" valign="top"><b>Léger</b><br>Le shell complet utilise 88 Mo de mémoire, contre 366 Mo pour explorer.exe.</td>
 <td width="33%" valign="top"><b>Natif</b><br>De petits programmes Win32 : sans .NET ni Electron.</td>
 </tr>
 <tr>
@@ -305,35 +305,35 @@ Activez **Transparent preview background** dans les paramètres de la barre (sec
 
 Mesures ponctuelles sur une seule machine (Windows 11 IoT Enterprise 10.0.26300, RTX 4060 Laptop, NTFS). À prendre comme des ordres de grandeur, pas comme des chiffres de laboratoire.
 
-<p align="center"><img src="docs/screenshots/benchmark.fr.webp" alt="Graphique du banc d’essai WinRust : recherche 185× plus rapide, ZIP 64× plus rapide, 8× moins de mémoire et fenêtres de dossier 7× plus rapides que Windows" width="100%"></p>
+<p align="center"><img src="docs/screenshots/benchmark.fr.webp" alt="Graphique du banc d’essai WinRust : recherche 1 000× plus rapide, ZIP 93× plus rapide, 4,2× moins de mémoire et fenêtres de dossier 2,3× plus rapides que Windows" width="100%"></p>
 
 | Mesure | Windows | WinRust | Écart |
 |---|---:|---:|---:|
-| Recherche sur tout C: (`dir /s` face à rust-search) | 8,340 ms | 45 ms | **185×** |
-| Ouvrir une fenêtre de dossier | 420 ms | 60 ms | **7×** |
-| Mémoire du shell (quatre processus face à explorer.exe) | 366 Mo | 46 Mo | **8×** |
-| Compresser 5 000 fichiers en ZIP | 48.4 s | 0.75 s | **64×** |
+| Recherche sur tout C: (`dir /s` face à rust-search) | 68,600 ms | 67 ms | **1,000×** |
+| Ouvrir une fenêtre de dossier | 470 ms | 200 ms | **2.3×** |
+| Mémoire du shell (quatre processus face à explorer.exe) | 366 Mo | 88 Mo | **4.2×** |
+| Compresser 5 000 fichiers en ZIP | 69.1 s | 0.74 s | **93×** |
 
-En bref : **61 à 99 % plus rapide ou plus petit dans les tests de taille et de vitesse, à égalité sur le CPU au repos et la copie d’un gros fichier.**
+En bref : **57 à 99,9 % plus rapide ou plus léger dans les tests de vitesse et de mémoire ; la copie d’un gros fichier est presque à égalité. L’exe du gestionnaire de fichiers est 30 % plus gros qu’explorer.exe, et la barre consomme un peu plus de CPU au repos que l’Explorateur.**
 
 <details>
 <summary><b>Toutes les lignes du banc d’essai, réserves et charge en arrière-plan</b></summary>
 
 | Mesure | Windows | WinRust | Écart |
 |---|---|---|---|
-| Recherche de fichiers (rust-search sur tout C: contre `dir /s` dans un dossier) | 8 340 ms | 45 ms | **185×** · 99,5 % plus rapide |
-| Idem contre `Get-ChildItem -Recurse` | 16 200 – 28 600 ms | 45 ms | **360–636×** · 99,7–99,8 % plus rapide |
-| Ouverture d’une fenêtre de dossier (rust-explorer, médiane de 5 essais) | 420 ms | 60 ms | **7×** · 86 % plus rapide |
-| Mémoire du shell (topbar + rust-explorer + rs-shell + reshell contre explorer.exe) | 366 Mo | 46 Mo | **8×** · 87 % de moins |
-| Idem avec l’index de recherche (53 Mo) | 366 Mo | 99 Mo | **3,7×** · 73 % de moins |
-| Taille du binaire du gestionnaire de fichiers (ZIP et 7z inclus) | 3 280 Ko | 1 284 Ko | **2,6×** · 61 % plus petit |
-| Taille du binaire du Gestionnaire des tâches | 5 791 Ko | 1 186 Ko | **4,9×** · 80 % plus petit |
-| CPU au repos de la barre (topbar optimisé, % d’un cœur) | 0,00–0,10 % (Explorer) | 0,05–0,10 % | comparable à Explorer |
-| Copie de 5 000 petits fichiers, ~160 Mo (rust-explorer : IFileOperation, moteur d’Explorer, contre son propre copieur) | 16,3 s | 2,3 s | **7×** · 86 % plus rapide |
-| Copie d’un fichier de 1 Go (idem) | 0,58 s | 0,60 s | égalité |
-| Compression des mêmes 5 000 fichiers en ZIP (`Compress-Archive` contre Compress to ZIP de rust-explorer) | 48,4 s | 0,75 s | **64×** · 98 % plus rapide |
+| Recherche de fichiers sur tout C: (`dir /s` contre rust-search) | 68 600 ms | 67 ms | **1 000×** · 99,9 % plus rapide |
+| Idem contre `Get-ChildItem -Recurse` | 66 900 ms | 67 ms | **1 000×** · 99,9 % plus rapide |
+| Ouverture d’une fenêtre de dossier (rust-explorer, médiane de 3 essais) | 470 ms | 200 ms | **2,3×** · 57 % plus rapide |
+| Mémoire du shell (topbar + rust-explorer + rs-shell + reshell contre explorer.exe) | 366 Mo | 88 Mo | **4,2×** · 76 % de moins |
+| Idem avec l’index de recherche (60 Mo) | 366 Mo | 148 Mo | **2,5×** · 60 % de moins |
+| Taille du binaire du gestionnaire de fichiers (ZIP et 7z inclus) | 3 341 Ko | 4 342 Ko | **30 % plus gros** |
+| Taille du binaire du Gestionnaire des tâches | 5 991 Ko | 2 071 Ko | **2,9×** · 65 % plus petit |
+| CPU au repos de la barre (topbar optimisé, % d’un cœur) | 0,00–0,10 % (Explorer) | 0,30–0,36 % | un peu plus que l’Explorateur |
+| Copie de 5 000 petits fichiers, ~160 Mo (rust-explorer : IFileOperation, moteur d’Explorer, contre son propre copieur) | 38,1 s | 6,7 s | **5,7×** · 83 % plus rapide |
+| Copie d’un fichier de 1 Go (idem) | 0,52 s | 0,44 s | presque à égalité |
+| Compression des mêmes 5 000 fichiers en ZIP (`Compress-Archive` contre Compress to ZIP de rust-explorer) | 69,1 s | 0,74 s | **93×** · 99 % plus rapide |
 
-En bref : **61–99 % plus rapide ou plus compact dans les tests de taille/vitesse, égalité pour le CPU au repos et la copie d’un gros fichier.** Limites : rs interroge un index MFT préconstruit (53 Mo de mémoire), tandis que `dir` et PowerShell parcourent le disque ; explorer.exe fonctionnait encore avec ses fenêtres pendant le test, le gain mémoire est donc légèrement surestimé ; Windows Search et le Gestionnaire des tâches d’origine n’ont pas été comparés. Les essais de copie et ZIP (`cargo test -p rust-explorer --release bench -- --ignored`) ont été exécutés une seule fois sur des données fraîchement écrites : les deux côtés lisaient donc depuis le cache mémoire ; notre ZIP était un peu plus gros (0,9 Mo contre 0,7 Mo), car chaque fichier est compressé sur son propre cœur.
+En bref : **57 à 99,9 % plus rapide ou plus léger dans les tests de vitesse et de mémoire ; la copie d’un gros fichier est presque à égalité. L’exe du gestionnaire de fichiers est 30 % plus gros qu’explorer.exe, et la barre consomme un peu plus de CPU au repos que l’Explorateur.** Limites : rs interroge un index MFT préconstruit (60 Mo de mémoire), tandis que `dir` et PowerShell parcourent le disque ; WinRust a depuis remplacé le shell sur cette machine : la mémoire et le CPU au repos d’explorer.exe proviennent donc d’une mesure antérieure ; une fenêtre de dossier est chronométrée de la commande de lancement jusqu’à son affichage ; Windows Search et le Gestionnaire des tâches d’origine n’ont pas été comparés. Les essais de copie et ZIP (`cargo test -p rust-explorer --release bench -- --ignored`) ont été exécutés une seule fois sur des données fraîchement écrites : les deux côtés lisaient donc depuis le cache mémoire ; les deux ZIP ont la même taille (0,78 Mo).
 
 ### Charge en arrière-plan
 

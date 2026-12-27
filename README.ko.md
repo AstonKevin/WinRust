@@ -59,12 +59,12 @@
 
 ## WinRust의 장점
 
-<p align="center"><b>185×</b> 빠른 검색 · <b>46 MB</b> 셸 메모리 · <b>13</b>가지 스타일 · <b>14</b>개 언어</p>
+<p align="center"><b>1,000×</b> 빠른 검색 · <b>88 MB</b> 셸 메모리 · <b>13</b>가지 스타일 · <b>14</b>개 언어</p>
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>빠름</b><br>폴더 창은 420ms 대신 60ms에 열리고, C: 드라이브 전체 검색은 45ms입니다 (<a href="#벤치마크">측정 결과</a>).</td>
-<td width="33%" valign="top"><b>가벼움</b><br>전체 셸이 메모리 46MB를 사용합니다. explorer.exe는 366MB를 사용했습니다.</td>
+<td width="33%" valign="top"><b>빠름</b><br>폴더 창은 470ms 대신 200ms에 열리고, C: 드라이브 전체 검색은 67ms입니다 (<a href="#벤치마크">측정 결과</a>).</td>
+<td width="33%" valign="top"><b>가벼움</b><br>전체 셸이 메모리 88MB를 사용합니다. explorer.exe는 366MB를 사용했습니다.</td>
 <td width="33%" valign="top"><b>네이티브</b><br>.NET이나 Electron 없이 만든 작은 Win32 프로그램.</td>
 </tr>
 <tr>
@@ -307,35 +307,35 @@ Windows 테마를 따라가려면 **Bar settings → Saved looks → Follow Wind
 
 한 대의 PC에서 한 번 측정한 값입니다(Windows 11 IoT Enterprise 10.0.26300, RTX 4060 Laptop, NTFS). 실험실 수치가 아닌 대략적인 규모로 봐 주세요.
 
-<p align="center"><img src="docs/screenshots/benchmark.ko.webp" alt="WinRust 벤치마크 차트: 파일 검색 185×, ZIP 압축 64×, 셸 메모리 8배 절감, 폴더 창 7× 빠름" width="100%"></p>
+<p align="center"><img src="docs/screenshots/benchmark.ko.webp" alt="WinRust 벤치마크 차트: 파일 검색 1,000×, ZIP 압축 93×, 셸 메모리 4.2배 절감, 폴더 창 2.3× 빠름" width="100%"></p>
 
 | 항목 | Windows | WinRust | 차이 |
 |---|---:|---:|---:|
-| C: 전체 파일 검색 (`dir /s` vs rust-search) | 8,340 ms | 45 ms | **185×** |
-| 폴더 창 열기 | 420 ms | 60 ms | **7×** |
-| 셸 메모리 (프로세스 4개 vs explorer.exe) | 366 MB | 46 MB | **8×** |
-| 파일 5,000개를 ZIP으로 압축 | 48.4초 | 0.75초 | **64×** |
+| C: 전체 파일 검색 (`dir /s` vs rust-search) | 68,600 ms | 67 ms | **1,000×** |
+| 폴더 창 열기 | 470 ms | 200 ms | **2.3×** |
+| 셸 메모리 (프로세스 4개 vs explorer.exe) | 366 MB | 88 MB | **4.2×** |
+| 파일 5,000개를 ZIP으로 압축 | 69.1초 | 0.74초 | **93×** |
 
-요약: **크기/속도 테스트에서 61–99% 더 빠르거나 작고, 유휴 CPU와 큰 파일 하나 복사에서는 Explorer와 동등합니다.**
+요약: **속도와 메모리 테스트에서 57–99.9% 더 빠르거나 가볍고, 큰 파일 하나 복사는 거의 비슷합니다. 파일 관리자 exe는 explorer.exe보다 30% 크고, 바의 유휴 CPU 사용량은 Explorer보다 조금 많습니다.**
 
 <details>
 <summary><b>전체 벤치마크, 주의 사항, 백그라운드 부하</b></summary>
 
 | 항목 | Windows | WinRust | 차이 |
 |---|---|---|---|
-| 파일 검색 (C: 전체의 rust-search와 한 폴더의 `dir /s` 비교) | 8,340ms | 45ms | **185배** · 99.5% 빠름 |
-| PowerShell `Get-ChildItem -Recurse`와 비교 | 16,200–28,600ms | 45ms | **360–636배** · 99.7–99.8% 빠름 |
-| 폴더 창 열기 (rust-explorer, 5회 측정 중앙값) | 420ms | 60ms | **7배** · 86% 빠름 |
-| 셸 메모리 (topbar + rust-explorer + rs-shell + reshell과 explorer.exe 비교) | 366MB | 46MB | **8배** · 87% 적음 |
-| 검색 인덱스 포함 (53MB) | 366MB | 99MB | **3.7배** · 73% 적음 |
-| 파일 관리자 실행 파일 크기 (ZIP/7z 포함) | 3,280KB | 1,284KB | **2.6배** · 61% 작음 |
-| 작업 관리자 실행 파일 크기 | 5,791KB | 1,186KB | **4.9배** · 80% 작음 |
-| 작업 표시줄 유휴 CPU (코어 하나 기준) | 0.00–0.10% (explorer) | 0.05–0.10% | 비슷함 |
-| 작은 파일 5,000개, 약 160MB 복사 (rust-explorer의 IFileOperation과 자체 복사 비교) | 16.3초 | 2.3초 | **7배** · 86% 빠름 |
-| 1GB 파일 하나 복사 | 0.58초 | 0.60초 | 비슷함 |
-| 같은 5,000개 파일을 ZIP으로 압축 (`Compress-Archive`와 rust-explorer 비교) | 48.4초 | 0.75초 | **64배** · 98% 빠름 |
+| C: 전체 파일 검색 (`dir /s`와 rust-search 비교) | 68,600ms | 67ms | **1,000배** · 99.9% 빠름 |
+| PowerShell `Get-ChildItem -Recurse`와 비교 | 66,900ms | 67ms | **1,000배** · 99.9% 빠름 |
+| 폴더 창 열기 (rust-explorer, 3회 측정 중앙값) | 470ms | 200ms | **2.3배** · 57% 빠름 |
+| 셸 메모리 (topbar + rust-explorer + rs-shell + reshell과 explorer.exe 비교) | 366MB | 88MB | **4.2배** · 76% 적음 |
+| 검색 인덱스 포함 (60MB) | 366MB | 148MB | **2.5배** · 60% 적음 |
+| 파일 관리자 실행 파일 크기 (ZIP/7z 포함) | 3,341KB | 4,342KB | **30% 큼** |
+| 작업 관리자 실행 파일 크기 | 5,991KB | 2,071KB | **2.9배** · 65% 작음 |
+| 작업 표시줄 유휴 CPU (코어 하나 기준) | 0.00–0.10% (explorer) | 0.30–0.36% | Explorer보다 조금 많음 |
+| 작은 파일 5,000개, 약 160MB 복사 (rust-explorer의 IFileOperation과 자체 복사 비교) | 38.1초 | 6.7초 | **5.7배** · 83% 빠름 |
+| 1GB 파일 하나 복사 | 0.52초 | 0.44초 | 거의 비슷함 |
+| 같은 5,000개 파일을 ZIP으로 압축 (`Compress-Archive`와 rust-explorer 비교) | 69.1초 | 0.74초 | **93배** · 99% 빠름 |
 
-요약: 크기/속도 테스트에서는 **61–99% 빠르거나 작고**, 유휴 CPU와 대용량 파일 하나 복사 성능은 비슷합니다. 주의할 점: rs는 미리 만들어 둔 MFT 인덱스를 검색하므로 메모리 53MB를 사용합니다. 반면 `dir`와 PowerShell은 디스크를 처음부터 순회합니다. 측정 중 explorer.exe 창이 열려 있어 메모리 절감 폭이 다소 크게 보일 수 있습니다. Windows Search 및 기본 작업 관리자와는 비교하지 않았습니다. 복사 및 ZIP 테스트(`cargo test -p rust-explorer --release bench -- --ignored`)는 방금 기록한 데이터를 대상으로 한 번만 실행해 양쪽 모두 메모리 캐시에서 읽었습니다. 파일마다 별도 코어에서 압축하므로 WinRust ZIP은 약간 더 컸습니다(0.9MB 대 0.7MB).
+요약: **속도와 메모리 테스트에서 57–99.9% 더 빠르거나 가볍고, 큰 파일 하나 복사는 거의 비슷합니다. 파일 관리자 exe는 explorer.exe보다 30% 크고, 바의 유휴 CPU 사용량은 Explorer보다 조금 많습니다.** 주의할 점: rs는 미리 만들어 둔 MFT 인덱스를 검색하므로 메모리 60MB를 사용합니다. 반면 `dir`와 PowerShell은 디스크를 처음부터 순회합니다. 이후 이 PC의 셸을 WinRust가 대체했으므로 explorer.exe의 메모리와 유휴 CPU는 이전 측정값입니다. 폴더 창은 실행 명령부터 화면에 나타날 때까지 측정했습니다. Windows Search 및 기본 작업 관리자와는 비교하지 않았습니다. 복사 및 ZIP 테스트(`cargo test -p rust-explorer --release bench -- --ignored`)는 방금 기록한 데이터를 대상으로 한 번만 실행해 양쪽 모두 메모리 캐시에서 읽었습니다. 두 ZIP의 크기는 같았습니다(0.78MB).
 
 ### 백그라운드 부하
 

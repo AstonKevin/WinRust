@@ -59,12 +59,12 @@
 
 ## 为什么选择 WinRust
 
-<p align="center"><b>185×</b> 搜索提速 · <b>46 MB</b> 外壳内存 · <b>13</b> 种样式 · <b>14</b> 种语言</p>
+<p align="center"><b>1,000×</b> 搜索提速 · <b>88 MB</b> 外壳内存 · <b>13</b> 种样式 · <b>14</b> 种语言</p>
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>快速</b><br>打开文件夹窗口只需 60 ms，而系统自带要 420 ms；全盘搜索 C: 只需 45 ms（<a href="#基准测试">查看测量</a>）。</td>
-<td width="33%" valign="top"><b>轻量</b><br>整个外壳仅占 46 MB 内存；explorer.exe 要占 366 MB。</td>
+<td width="33%" valign="top"><b>快速</b><br>打开文件夹窗口只需 200 ms，而系统自带要 470 ms；全盘搜索 C: 只需 67 ms（<a href="#基准测试">查看测量</a>）。</td>
+<td width="33%" valign="top"><b>轻量</b><br>整个外壳仅占 88 MB 内存；explorer.exe 要占 366 MB。</td>
 <td width="33%" valign="top"><b>原生</b><br>小巧的 Win32 程序：不用 .NET，不用 Electron。</td>
 </tr>
 <tr>
@@ -305,35 +305,35 @@ Windows 搜索是可选项：在精简过的 Windows 上（例如去掉 Windows 
 
 在一台机器上的一次性测量（Windows 11 IoT Enterprise 10.0.26300、RTX 4060 Laptop、NTFS）。把它们看作数量级，而不是实验室数据。
 
-<p align="center"><img src="docs/screenshots/benchmark.zh.webp" alt="WinRust 基准测试图表：文件搜索快 185×、ZIP 压缩快 64×、外壳内存少 8×、文件夹窗口快 7×" width="100%"></p>
+<p align="center"><img src="docs/screenshots/benchmark.zh.webp" alt="WinRust 基准测试图表：文件搜索快 1,000×、ZIP 压缩快 93×、外壳内存少 4.2×、文件夹窗口快 2.3×" width="100%"></p>
 
 | 项目 | Windows | WinRust | 差距 |
 |---|---:|---:|---:|
-| 全盘搜索 C:（`dir /s` 对比 rust-search） | 8,340 ms | 45 ms | **185×** |
-| 打开文件夹窗口 | 420 ms | 60 ms | **7×** |
-| 外壳内存（四个进程对比 explorer.exe） | 366 MB | 46 MB | **8×** |
-| 把 5,000 个文件打包成 ZIP | 48.4 s | 0.75 s | **64×** |
+| 全盘搜索 C:（`dir /s` 对比 rust-search） | 68,600 ms | 67 ms | **1,000×** |
+| 打开文件夹窗口 | 470 ms | 200 ms | **2.3×** |
+| 外壳内存（四个进程对比 explorer.exe） | 366 MB | 88 MB | **4.2×** |
+| 把 5,000 个文件打包成 ZIP | 69.1 s | 0.74 s | **93×** |
 
-一句话：**在大小/速度测试中快或小 61–99%，在闲置 CPU 和复制单个大文件上与 Explorer 持平。**
+一句话：**在速度和内存测试中快或轻 57–99.9%，复制单个大文件基本持平。文件管理器的 exe 比 explorer.exe 大 30%，任务栏的闲置 CPU 占用略高于资源管理器。**
 
 <details>
 <summary><b>完整基准数据、说明与后台负载</b></summary>
 
 | 项目 | Windows | WinRust | 差别 |
 |---|---|---|---|
-| 文件搜索（rust-search 搜遍整个 C: vs `dir /s` 搜一个文件夹） | 8,340 ms | 45 ms | **185×** · 快 99.5% |
-| 同上 vs `Get-ChildItem -Recurse` | 16,200 – 28,600 ms | 45 ms | **360–636×** · 快 99.7–99.8% |
-| 打开一个文件夹窗口（rust-explorer，5 次的中位数） | 420 ms | 60 ms | **7×** · 快 86% |
-| 外壳内存（topbar + rust-explorer + rs-shell + reshell vs explorer.exe） | 366 MB | 46 MB | **8×** · 少 87% |
-| 同上，再加上搜索索引（53 MB） | 366 MB | 99 MB | **3.7×** · 少 73% |
-| 文件管理器二进制大小（现在内含 ZIP 和 7z） | 3,280 KB | 1,284 KB | **2.6×** · 小 61% |
-| 任务管理器二进制大小 | 5,791 KB | 1,186 KB | **4.9×** · 小 80% |
-| 栏的闲置 CPU（优化后的 topbar，单核百分比） | 0.00–0.10%（explorer） | 0.05–0.10% | 与资源管理器相当 |
-| 复制 5,000 个小文件，约 160 MB（rust-explorer：IFileOperation，即资源管理器的引擎，vs 它自带的复制引擎） | 16.3 s | 2.3 s | **7×** · 快 86% |
-| 复制一个 1 GB 的文件（同上） | 0.58 s | 0.60 s | 持平 |
-| 把同样的 5,000 个文件打成 ZIP（`Compress-Archive` vs rust-explorer 的压缩为 ZIP） | 48.4 s | 0.75 s | **64×** · 快 98% |
+| 全盘文件搜索 C:（`dir /s` vs rust-search） | 68,600 ms | 67 ms | **1,000×** · 快 99.9% |
+| 同上 vs `Get-ChildItem -Recurse` | 66,900 ms | 67 ms | **1,000×** · 快 99.9% |
+| 打开一个文件夹窗口（rust-explorer，3 次的中位数） | 470 ms | 200 ms | **2.3×** · 快 57% |
+| 外壳内存（topbar + rust-explorer + rs-shell + reshell vs explorer.exe） | 366 MB | 88 MB | **4.2×** · 少 76% |
+| 同上，再加上搜索索引（60 MB） | 366 MB | 148 MB | **2.5×** · 少 60% |
+| 文件管理器二进制大小（现在内含 ZIP 和 7z） | 3,341 KB | 4,342 KB | **大 30%** |
+| 任务管理器二进制大小 | 5,991 KB | 2,071 KB | **2.9×** · 小 65% |
+| 栏的闲置 CPU（优化后的 topbar，单核百分比） | 0.00–0.10%（explorer） | 0.30–0.36% | 略高于资源管理器 |
+| 复制 5,000 个小文件，约 160 MB（rust-explorer：IFileOperation，即资源管理器的引擎，vs 它自带的复制引擎） | 38.1 s | 6.7 s | **5.7×** · 快 83% |
+| 复制一个 1 GB 的文件（同上） | 0.52 s | 0.44 s | 基本持平 |
+| 把同样的 5,000 个文件打成 ZIP（`Compress-Archive` vs rust-explorer 的压缩为 ZIP） | 69.1 s | 0.74 s | **93×** · 快 99% |
 
-一句话：**在大小/速度测试里快或小 61–99%，在闲置 CPU 和复制单个大文件上与资源管理器持平。** 需要注意：rs 搜索的是一份现成的 MFT 索引（为此占用 53 MB 内存），而 `dir` 和 PowerShell 要从头遍历磁盘；测试时 explorer.exe 还开着窗口在运行，所以内存上的优势被略微夸大了；没有与 Windows 搜索和系统自带的任务管理器对比。复制和 ZIP 测试（`cargo test -p rust-explorer --release bench -- --ignored`）是对刚写入的数据各跑一次，两边都从内存缓存里读；我们的 ZIP 略大（0.9 MB vs 0.7 MB），因为每个文件都在自己的核心上单独压缩。
+一句话：**在速度和内存测试中快或轻 57–99.9%，复制单个大文件基本持平。文件管理器的 exe 比 explorer.exe 大 30%，任务栏的闲置 CPU 占用略高于资源管理器。** 需要注意：rs 搜索的是一份现成的 MFT 索引（为此占用 60 MB 内存），而 `dir` 和 PowerShell 要从头遍历磁盘；此后这台机器的外壳已由 WinRust 取代，所以 explorer.exe 的内存和闲置 CPU 数据来自之前的测量；文件夹窗口的时间从启动命令算到窗口可见；没有与 Windows 搜索和系统自带的任务管理器对比。复制和 ZIP 测试（`cargo test -p rust-explorer --release bench -- --ignored`）是对刚写入的数据各跑一次，两边都从内存缓存里读；两个 ZIP 大小相同（0.78 MB）。
 
 </details>
 

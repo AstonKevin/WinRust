@@ -59,12 +59,12 @@
 
 ## 為什麼選擇 WinRust
 
-<p align="center"><b>185×</b> 搜尋提速 · <b>46 MB</b> 外殼記憶體 · <b>13</b> 種樣式 · <b>14</b> 種語言</p>
+<p align="center"><b>1,000×</b> 搜尋提速 · <b>88 MB</b> 外殼記憶體 · <b>13</b> 種樣式 · <b>14</b> 種語言</p>
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>快速</b><br>開啟資料夾視窗只需 60 ms，而系統內建要 420 ms；搜尋整個 C: 磁碟機 C: 只需 45 ms（<a href="#基準測試">檢視測量</a>）。</td>
-<td width="33%" valign="top"><b>輕量</b><br>整個外殼僅佔 46 MB 記憶體；explorer.exe 要佔 366 MB。</td>
+<td width="33%" valign="top"><b>快速</b><br>開啟資料夾視窗只需 200 ms，而系統內建要 470 ms；搜尋整個 C: 磁碟機 C: 只需 67 ms（<a href="#基準測試">檢視測量</a>）。</td>
+<td width="33%" valign="top"><b>輕量</b><br>整個外殼僅佔 88 MB 記憶體；explorer.exe 要佔 366 MB。</td>
 <td width="33%" valign="top"><b>原生</b><br>小巧的 Win32 程式：不用 .NET，不用 Electron。</td>
 </tr>
 <tr>
@@ -307,35 +307,35 @@ Windows 搜尋是可選項：在精簡過的 Windows 上（例如已移除 Windo
 
 在一部電腦上的單次測量（Windows 11 IoT Enterprise 10.0.26300、RTX 4060 Laptop、NTFS）。把它們視為量級估算，而不是實驗室資料。
 
-<p align="center"><img src="docs/screenshots/benchmark.zh.webp" alt="WinRust 基準測試圖表：檔案搜尋快 185×、ZIP 壓縮快 64×、外殼記憶體少 8×、資料夾視窗快 7×" width="100%"></p>
+<p align="center"><img src="docs/screenshots/benchmark.zh.webp" alt="WinRust 基準測試圖表：檔案搜尋快 1,000×、ZIP 壓縮快 93×、外殼記憶體少 4.2×、資料夾視窗快 2.3×" width="100%"></p>
 
 | 專案 | Windows | WinRust | 差距 |
 |---|---:|---:|---:|
-| 搜尋整個 C: 磁碟機 C:（`dir /s` 相比 rust-search） | 8,340 ms | 45 ms | **185×** |
-| 開啟資料夾視窗 | 420 ms | 60 ms | **7×** |
-| 外殼記憶體（四個處理程序相比 explorer.exe） | 366 MB | 46 MB | **8×** |
-| 把 5,000 個檔案壓縮成 ZIP | 48.4 s | 0.75 s | **64×** |
+| 搜尋整個 C: 磁碟機 C:（`dir /s` 相比 rust-search） | 68,600 ms | 67 ms | **1,000×** |
+| 開啟資料夾視窗 | 470 ms | 200 ms | **2.3×** |
+| 外殼記憶體（四個處理程序相比 explorer.exe） | 366 MB | 88 MB | **4.2×** |
+| 把 5,000 個檔案壓縮成 ZIP | 69.1 s | 0.74 s | **93×** |
 
-一句話：**在大小/速度測試中快或小 61–99%，在閒置 CPU 和複製單個大檔案上與 Explorer 持平。**
+一句話：**在速度和記憶體測試中快或輕 57–99.9%，複製單一大型檔案大致持平。檔案管理員的 exe 比 explorer.exe 大 30%，工作列的閒置 CPU 用量略高於檔案總管。**
 
 <details>
 <summary><b>完整基準資料、說明與背景負載</b></summary>
 
 | 專案 | Windows | WinRust | 差別 |
 |---|---|---|---|
-| 檔案搜尋（rust-search 搜遍整個 C: vs `dir /s` 搜一個資料夾） | 8,340 ms | 45 ms | **185×** · 快 99.5% |
-| 同上 vs `Get-ChildItem -Recurse` | 16,200 – 28,600 ms | 45 ms | **360–636×** · 快 99.7–99.8% |
-| 開啟一個資料夾視窗（rust-explorer，5 次的中位數） | 420 ms | 60 ms | **7×** · 快 86% |
-| 外殼記憶體（topbar + rust-explorer + rs-shell + reshell vs explorer.exe） | 366 MB | 46 MB | **8×** · 少 87% |
-| 同上，再加上搜尋索引（53 MB） | 366 MB | 99 MB | **3.7×** · 少 73% |
-| 檔案管理員二進位檔大小（目前內含 ZIP 和 7z） | 3,280 KB | 1,284 KB | **2.6×** · 小 61% |
-| 工作管理員二進位檔大小 | 5,791 KB | 1,186 KB | **4.9×** · 小 80% |
-| 工作列的閒置 CPU（最佳化後的 topbar，單核百分比） | 0.00–0.10%（explorer） | 0.05–0.10% | 與檔案總管相當 |
-| 複製 5,000 個小檔案，約 160 MB（rust-explorer：IFileOperation，即檔案總管的引擎，vs 它內建的複製引擎） | 16.3 s | 2.3 s | **7×** · 快 86% |
-| 複製一個 1 GB 的檔案（同上） | 0.58 s | 0.60 s | 持平 |
-| 把同樣的 5,000 個檔案壓縮成 ZIP（`Compress-Archive` vs rust-explorer 的壓縮為 ZIP） | 48.4 s | 0.75 s | **64×** · 快 98% |
+| 全磁碟檔案搜尋 C:（`dir /s` vs rust-search） | 68,600 ms | 67 ms | **1,000×** · 快 99.9% |
+| 同上 vs `Get-ChildItem -Recurse` | 66,900 ms | 67 ms | **1,000×** · 快 99.9% |
+| 開啟一個資料夾視窗（rust-explorer，3 次的中位數） | 470 ms | 200 ms | **2.3×** · 快 57% |
+| 外殼記憶體（topbar + rust-explorer + rs-shell + reshell vs explorer.exe） | 366 MB | 88 MB | **4.2×** · 少 76% |
+| 同上，再加上搜尋索引（60 MB） | 366 MB | 148 MB | **2.5×** · 少 60% |
+| 檔案管理員二進位檔大小（目前內含 ZIP 和 7z） | 3,341 KB | 4,342 KB | **大 30%** |
+| 工作管理員二進位檔大小 | 5,991 KB | 2,071 KB | **2.9×** · 小 65% |
+| 工作列的閒置 CPU（最佳化後的 topbar，單核百分比） | 0.00–0.10%（explorer） | 0.30–0.36% | 略高於檔案總管 |
+| 複製 5,000 個小檔案，約 160 MB（rust-explorer：IFileOperation，即檔案總管的引擎，vs 它內建的複製引擎） | 38.1 s | 6.7 s | **5.7×** · 快 83% |
+| 複製一個 1 GB 的檔案（同上） | 0.52 s | 0.44 s | 大致持平 |
+| 把同樣的 5,000 個檔案壓縮成 ZIP（`Compress-Archive` vs rust-explorer 的壓縮為 ZIP） | 69.1 s | 0.74 s | **93×** · 快 99% |
 
-一句話：**在大小／速度測試中，WinRust 速度快 61–99% 或體積小 61–80%；閒置 CPU 和單一大型檔案複製則與檔案總管相近。** 注意事項：rust-search 查詢已建立的 MFT 索引（因此多用 53 MB 記憶體），`dir` 和 PowerShell 則從頭走訪磁碟；測試時 explorer.exe 仍在執行且開著視窗，因此記憶體效益略被高估；測試沒有比較 Windows Search 或系統內建工作管理員。檔案複製和 ZIP 測試（`cargo test -p rust-explorer --release bench -- --ignored`）各跑一次，使用剛寫入的資料，兩邊都從記憶體快取讀取；我們的 ZIP 稍大（0.9 MB，系統工具為 0.7 MB），因為每個檔案都由不同核心各自壓縮。
+一句話：**在速度和記憶體測試中快或輕 57–99.9%，複製單一大型檔案大致持平。檔案管理員的 exe 比 explorer.exe 大 30%，工作列的閒置 CPU 用量略高於檔案總管。** 注意事項：rust-search 查詢已建立的 MFT 索引（因此多用 60 MB 記憶體），`dir` 和 PowerShell 則從頭走訪磁碟；此後這部電腦的外殼已由 WinRust 取代，因此 explorer.exe 的記憶體和閒置 CPU 資料來自先前的測量；資料夾視窗的時間從啟動命令算到視窗可見；測試沒有比較 Windows Search 或系統內建工作管理員。檔案複製和 ZIP 測試（`cargo test -p rust-explorer --release bench -- --ignored`）各跑一次，使用剛寫入的資料，兩邊都從記憶體快取讀取；兩個 ZIP 大小相同（0.78 MB）。
 
 ### 背景負載
 
