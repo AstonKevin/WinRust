@@ -40,13 +40,29 @@ impl Action {
     /// Does it. Sleep returns only after wake-up: call from a thread that may block.
     pub fn run(self) -> io::Result<()> {
         match self.shutdown_args() {
-            Some(args) => Command::new("shutdown.exe").args(args).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(drop),
+            Some(args) => shutdown_exe(args),
             None => {
                 sleep_now();
                 Ok(())
             }
         }
     }
+}
+
+/// Runs `shutdown.exe`. When Windows refuses (another user signed in, no right to shut down, policy) the reason is shown:
+/// without it the button looked dead (#3656).
+pub fn shutdown_exe(args: &[&str]) -> io::Result<()> {
+    let mut child = Command::new("shutdown.exe").args(args).creation_flags(NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    std::thread::spawn(move || {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW};
+        // its exit code is the Win32 error, so Windows words it in the user's language
+        if let Some(code) = child.wait().ok().and_then(|s| s.code()).filter(|&c| c != 0) {
+            let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+            let text = wide(&io::Error::from_raw_os_error(code).to_string());
+            unsafe { MessageBoxW(null_mut(), text.as_ptr(), wide("WinRust").as_ptr(), MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) };
+        }
+    });
+    Ok(())
 }
 
 /// The kind of hibernation file there is; None = hibernation is off or the PC cannot do it.
