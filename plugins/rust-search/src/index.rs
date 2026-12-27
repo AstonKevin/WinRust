@@ -1,5 +1,6 @@
 use crate::*;
 
+mod names;
 mod snapshot;
 
 /// Compact file index. A file's slot is its MFT record number (the low 48 bits of the FRN; the sequence
@@ -30,7 +31,7 @@ pub(crate) struct Index {
     pub(crate) ents: Vec<Ent>,
     pub(crate) arena: Vec<u8>,
     live: usize,
-    pub(crate) garbage: usize, // arena bytes owned by deleted/renamed entries
+    pub(crate) garbage: usize, // arena bytes owned by deleted/renamed entries; a shared name counts each time: an upper bound
     settled: bool,             // after shrink() or a snapshot load: grow in fixed chunks, not by half
     links: Vec<Link>,          // sorted by record
     pub(crate) doubt: Vec<u64>, // file references whose names changed in a way the journal does not tell: read again by `resolve`
@@ -239,15 +240,17 @@ impl Index {
         })
     }
 
+    /// Packs the arena and keeps each distinct name once: of 2.7 million names on a developer's drive 0.9 million differ, which
+    /// halves it. Names added later are not looked up, the next call finds them.
     pub(crate) fn compact(&mut self) {
         let mut arena = Vec::with_capacity(self.arena.len().saturating_sub(self.garbage));
+        let mut seen = names::Names::default();
         // references into the packed table are fine: `Ent` has the same packing
         for e in self.ents.iter_mut().filter(|e| e.len > 0).chain(self.links.iter_mut().map(|l| &mut l.name)) {
             let s = e.off as usize;
-            let off = u32::try_from(arena.len()).expect("live arena fits in u32");
-            arena.extend_from_slice(&self.arena[s..s + e.len as usize]);
-            e.off = off;
+            e.off = seen.place(&mut arena, &self.arena[s..s + e.len as usize]);
         }
+        arena.shrink_to_fit(); // room was made for every name
         self.arena = arena;
         self.garbage = 0;
     }
@@ -313,12 +316,59 @@ mod tests {
     }
 
     #[test]
-    fn read_from_rejects_entry_offset_overflow_and_overlap() {
+    fn equal_names_are_kept_once_and_survive_changes_and_a_snapshot() {
+        let mut idx = Index::new();
+        for i in 0..5000u64 {
+            idx.insert(i, 5, if i % 2 == 0 { "mod.rs" } else { "имя.txt" });
+        }
+        idx.insert(9000, 5, "mod.r"); // the start of another name is a name of its own
+        idx.shrink();
+        assert_eq!((idx.arena.len(), idx.garbage), ("mod.rs".len() + "имя.txt".len() + "mod.r".len(), 0));
+        idx.remove(0);
+        idx.insert(1, 5, "new");
+        let check = |idx: &Index| {
+            assert_eq!((idx.len(), idx.get(0), idx.get(1)), (5000, None, Some((5, "new"))));
+            assert_eq!((idx.get(2), idx.get(3), idx.get(9000)), (Some((5, "mod.rs")), Some((5, "имя.txt")), Some((5, "mod.r"))));
+        };
+        check(&idx);
+        let mut b = Vec::new();
+        idx.write_to(&mut b, 1, 2).unwrap();
+        let (mut back, ..) = Index::read_from(&b).unwrap();
+        check(&back);
+        back.compact();
+        check(&back);
+    }
+
+    #[test]
+    fn a_snapshot_of_an_older_version_is_packed_when_it_is_read() {
+        let old = raw_snapshot(2, 10, 2, &[(5, 0, 5), (5, 5, 5)], b"a.txta.txt");
+        let (idx, ..) = Index::read_from(&old).unwrap();
+        assert_eq!((idx.arena.len(), idx.get(0), idx.get(1)), (5, Some((5, "a.txt")), Some((5, "a.txt"))));
+    }
+
+    #[test]
+    fn read_from_rejects_entry_offset_overflow() {
         let bad_off = raw_snapshot(1, 16, 1, &[(0, u32::MAX, 10)], b"0123456789abcdef");
         assert!(Index::read_from(&bad_off).is_none());
+    }
 
-        let overlap = raw_snapshot(2, 10, 2, &[(0, 0, 10), (0, 0, 10)], b"0123456789");
-        assert!(Index::read_from(&overlap).is_none());
+    // cargo test --release bench_packing -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn bench_packing_2_7m_names() {
+        let mut idx = Index::new();
+        for i in 0..2_700_000u64 {
+            let n = i % 3 * 900_000 + i.wrapping_mul(0x9E37_79B9_7F4A_7C15) % 900_000; // each name about three times
+            idx.insert(i, 5, &format!("some_file_{}.rs", n % 900_000));
+        }
+        let (was, t) = (idx.arena.len(), std::time::Instant::now());
+        idx.shrink();
+        eprintln!("{} names: {} -> {} MB in {:?}", idx.len(), was >> 20, idx.arena.len() >> 20, t.elapsed());
+        let mut b = Vec::new();
+        idx.write_to(&mut b, 1, 2).unwrap();
+        let t = std::time::Instant::now();
+        assert_eq!(Index::read_from(&b).unwrap().0.len(), idx.len());
+        eprintln!("read back {} MB in {:?}", b.len() >> 20, t.elapsed());
     }
 
     #[test]

@@ -161,7 +161,7 @@ pub(super) unsafe extern "system" fn proc(h: HWND, msg: u32, wp: WPARAM, lp: LPA
                 }) {
                     retop(h);
                 }
-                WATCH_MS
+                rest_ms(idle_ms())
             };
             // the media is read on time whatever moves: the equalizer's 50 ms ticks used to skip the poll for good
             if (on() || hud_on()) && ST.with_borrow(|s| t.saturating_sub(s.last_poll) >= if s.hover || s.pinned { POLL_MS } else { POLL_REST_MS }) {

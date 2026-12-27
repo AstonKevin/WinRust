@@ -15,6 +15,9 @@ $toml = [regex]::Replace($toml, '(?m)^version = "[^"]*"', "version = `"$($Versio
 [IO.File]::WriteAllText("$root\Cargo.toml", $toml)
 cargo update --workspace --offline; if ($LASTEXITCODE) { throw 'Cargo.lock update failed' } # the build is --locked
 & "$PSScriptRoot\build-all.ps1"
+# a program that got hungrier must not reach everybody: measured on the installed copies of this build, before anything is pushed
+powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\idle.ps1" -BuiltOnly
+if ($LASTEXITCODE) { throw 'a program uses more than its limit while idle (scripts\idle.ps1): fix it or, if it is meant, raise the limit there' }
 cargo build --release -p winrust-sign; if ($LASTEXITCODE) { throw 'winrust-sign build failed' }
 # signed before anything is pushed or tagged: a missing key must not leave a half-made release
 $dir = Join-Path $env:TEMP "winrust-release-$Version"

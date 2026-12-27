@@ -361,7 +361,7 @@ mod tests {
         idx.insert(13, 6, "new name"); // leaves garbage in the arena
         idx.remove(7);
         let (back, jid, usn) = Index::read_from(&snapshot(&idx)).unwrap();
-        assert_eq!((jid, usn, back.len(), back.garbage), (42, 1000, idx.len(), idx.garbage));
+        assert_eq!((jid, usn, back.len(), back.garbage), (42, 1000, idx.len(), 0)); // packed while it is read
         assert_eq!(full_path(&back, 'C', 13), "C:\\Users\\Docs\\new name");
         assert_eq!(query(&back, 'C', &["report".into()], &[]).1, 1); // record 7 stays deleted
     }

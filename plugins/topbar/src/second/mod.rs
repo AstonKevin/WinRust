@@ -30,6 +30,7 @@ thread_local! {
     pub(super) static ICONS: RefCell<HashMap<i32, HashMap<String, HICON>>> = RefCell::new(HashMap::new());
     pub(super) static HOT: Cell<(HWND, i32)> = const { Cell::new((null_mut(), NONE)) };
     static HIDDEN: RefCell<(u64, String)> = const { RefCell::new((0, String::new())) }; // (read at, the displays without a bar)
+    static ENABLED: Cell<(u64, bool)> = const { Cell::new((0, true)) }; // (read at, 0 = read it again; the bars are on)
     pub(super) static APPLIED: RefCell<Option<String>> = const { RefCell::new(None) }; // the list the bars and taskbars follow now
 }
 
@@ -100,12 +101,21 @@ fn off_marker() -> PathBuf {
     appdata_file("topbar-primary-only.txt")
 }
 
+/// Asked several times a second (the bar's timer, every rebuild of the buttons): one look at the file a second serves them all.
 pub(crate) fn enabled() -> bool {
-    !off_marker().exists()
+    let (at, on) = ENABLED.get();
+    let now = unsafe { now_ms() };
+    if at != 0 && now.saturating_sub(at) <= 900 {
+        return on;
+    }
+    let on = !off_marker().exists();
+    ENABLED.set((now, on));
+    on
 }
 
 pub(crate) fn set_enabled(on: bool) {
     let _ = if on { std::fs::remove_file(off_marker()) } else { std::fs::write(off_marker(), "1") };
+    ENABLED.set((0, on));
     if !on {
         for &t in unsafe { tray() }.iter().skip(1).filter(|&&t| !unsafe { hidden_at(t) || on_bar_monitor(t) }) {
             unsafe { give_back(t, OLD_STATE.get()) }; // our bars go: explorer's own come back on those monitors (not on a display without a taskbar, nor under the main bar)
@@ -117,6 +127,7 @@ pub(crate) fn set_enabled(on: bool) {
 /// WinRust Settings changed one; explorer's taskbars come back where our bars go, as in the bar's own settings.
 pub(crate) fn follow_settings() -> bool {
     static LAST: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+    ENABLED.set((0, true)); // the file was just written: not the answer from before
     let on = enabled();
     let now = u32::from(on) | u32::from(power_shown()) << 1;
     let old = LAST.swap(now, Relaxed);

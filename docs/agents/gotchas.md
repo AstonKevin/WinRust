@@ -75,4 +75,4 @@ through `t!`/`tf!` with all languages. Without `ja:`/`pt:`/`zh:` and the other t
 ## Documentation exists in many languages
 
 `README*.md` and `ROADMAP*.md` have several language versions. Change them together. Benchmarks in the README change only after a new
-real measurement (`scripts\bench.ps1`). The note about the unsigned exe and SmartScreen stays until the exe is signed.
+real measurement (`scripts\bench.ps1`). `scripts\idle.ps1` measures the running programs at rest; `release.ps1` stops on a program above the limits in it. The note about the unsigned exe and SmartScreen stays until the exe is signed.

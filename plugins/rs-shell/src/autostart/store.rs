@@ -86,7 +86,7 @@ pub(crate) fn replay(commands: Vec<String>, pending: Vec<Task>) {
     replay_with(commands, pending, |c| {
         log(&format!("autostart fallback: {c}"));
         launch(c)
-    }, start_task, thread::sleep);
+    }, start_task, super::pace::wait);
 }
 
 fn replay_with(mut commands: Vec<String>, mut pending: Vec<Task>, mut run: impl FnMut(&str) -> Option<(String, String)>,

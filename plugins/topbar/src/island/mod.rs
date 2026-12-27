@@ -40,6 +40,7 @@ const CLASS: &str = "topbar_island";
 const TIMER: usize = 1;
 const SNIP_TIMER: usize = 2; // the screenshot starts once the island is off the screen
 const FRAME_MS: u32 = 16;
+const AWAY_MS: u32 = 300; // the same, while nobody touches the PC
 const WATCH_MS: u32 = 100; // at rest: the pointer, the volume and the timer are looked at this often; nothing is drawn
 const POLL_MS: u64 = 1500; // an open island reads the media at least this often, whatever moves (the events below are faster)
 const POLL_REST_MS: u64 = 6000; // a closed one only as a net under those events: each read costs some 10 ms of processor
@@ -279,6 +280,7 @@ mod tests {
 
     #[test]
     fn nothing_keeps_it_open_for_good() {
+        assert_eq!((rest_ms(0), rest_ms(2999), rest_ms(3000), rest_ms(u32::MAX)), (WATCH_MS, WATCH_MS, AWAY_MS, AWAY_MS));
         assert!(stays_open(true, 1000, false)); // the pointer is at work on it
         assert!(!stays_open(true, IDLE_MS, false)); // the pointer was left lying on it
         assert!(stays_open(false, 100, false) && !stays_open(false, GRACE_MS, false)); // the pointer left

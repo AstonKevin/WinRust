@@ -35,47 +35,65 @@ impl Index {
         w.write_all(&self.arena)
     }
 
-    /// Inverse of write_to. None for anything that is not a fully consistent snapshot: the arena is read
-    /// back through `from_utf8_unchecked`, so every live name is re-validated here.
+    /// The snapshot in a file. Read piece by piece: the whole file next to the index made of it was twice the memory at every start.
+    pub(crate) fn read_file(path: &std::path::Path) -> Option<(Index, u64, i64)> {
+        let f = fs::File::open(path).ok()?;
+        let len = usize::try_from(f.metadata().ok()?.len()).ok()?;
+        Self::read(&mut io::BufReader::with_capacity(1 << 18, f), len)
+    }
+
+    #[cfg(test)]
     pub(crate) fn read_from(b: &[u8]) -> Option<(Index, u64, i64)> {
-        if b.len() < HEADER || &b[..8] != MAGIC {
+        Self::read(&mut &b[..], b.len())
+    }
+
+    /// Inverse of write_to, `len` bytes. None for anything that is not a fully consistent snapshot: the arena is read
+    /// back through `from_utf8_unchecked`, so every live name is re-validated here.
+    fn read(r: &mut impl io::Read, len: usize) -> Option<(Index, u64, i64)> {
+        fn take<const N: usize>(r: &mut impl io::Read) -> Option<[u8; N]> {
+            let mut b = [0; N];
+            r.read_exact(&mut b).ok()?;
+            Some(b)
+        }
+        fn slot(r: &mut impl io::Read) -> Option<Ent> {
+            let c = take::<12>(r)?;
+            let int = |i: usize| u32::from_le_bytes([c[i], c[i + 1], c[i + 2], c[i + 3]]);
+            Some(Ent { parent: int(0), off: int(4), len: u16::from_le_bytes([c[8], c[9]]) })
+        }
+        if len < HEADER || &take::<8>(r)? != MAGIC {
             return None;
         }
-        let num = |i: usize| u64::from_le_bytes(b[8 + i * 8..16 + i * 8].try_into().unwrap());
-        let (jid, usn) = (num(0), num(1) as i64);
-        let n_ents = usize::try_from(num(2)).ok()?;
-        let arena_len = usize::try_from(num(3)).ok()?;
-        let live = usize::try_from(num(4)).ok()?;
-        let n_links = usize::try_from(num(5)).ok()?;
-        let n_doubt = usize::try_from(num(6)).ok()?;
+        let mut head = [0u64; 7];
+        for n in &mut head { *n = u64::from_le_bytes(take(r)?); }
+        let (jid, usn) = (head[0], head[1] as i64);
+        let size = |i: usize| usize::try_from(head[i]).ok();
+        let (n_ents, arena_len, live, n_links, n_doubt) = (size(2)?, size(3)?, size(4)?, size(5)?, size(6)?);
         if n_ents > MAX_REC || arena_len > MAX_ARENA || n_links > (u32::MAX - LINKS) as usize {
             return None;
         }
-        let ents_end = HEADER.checked_add(n_ents.checked_mul(12)?)?;
-        let links_end = ents_end.checked_add(n_links.checked_mul(16)?)?;
-        let table_end = links_end.checked_add(n_doubt.checked_mul(8)?)?;
-        if table_end.checked_add(arena_len) != Some(b.len()) {
-            return None;
+        let table = HEADER.checked_add(n_ents.checked_mul(12)?)?.checked_add(n_links.checked_mul(16)?)?.checked_add(n_doubt.checked_mul(8)?)?;
+        if table.checked_add(arena_len) != Some(len) {
+            return None; // before anything is allocated for these numbers
         }
-        let arena = b[table_end..].to_vec();
-        let (mut ents, mut links, mut used) = (Vec::with_capacity(n_ents), Vec::with_capacity(n_links), 0usize);
-        let int = |c: &[u8]| u32::from_le_bytes(c.try_into().unwrap());
-        let mut slot = |c: &[u8]| {
-            let e = Ent { parent: int(&c[0..4]), off: int(&c[4..8]), len: u16::from_le_bytes([c[8], c[9]]) };
+        let (mut ents, mut links, mut doubt) = (Vec::with_capacity(n_ents), Vec::with_capacity(n_links), Vec::with_capacity(n_doubt));
+        for _ in 0..n_ents { ents.push(slot(r)?); }
+        for _ in 0..n_links { links.push(Link { rec: u32::from_le_bytes(take(r)?), name: slot(r)? }); }
+        for _ in 0..n_doubt { doubt.push(u64::from_le_bytes(take(r)?)); }
+        let mut arena = vec![0; arena_len];
+        r.read_exact(&mut arena).ok()?;
+
+        let mut used = 0usize;
+        for e in ents.iter().copied().chain(links.iter().map(|l| l.name)) {
             let name = arena.get(e.off as usize..(e.off as usize).checked_add(e.len as usize)?);
             if e.len > 0 { std::str::from_utf8(name?).ok()?; }
             used = used.checked_add(e.len as usize)?;
-            Some(e)
-        };
-        for c in b[HEADER..ents_end].as_chunks::<12>().0 {
-            ents.push(slot(c)?);
         }
-        for c in b[ents_end..links_end].as_chunks::<16>().0 {
-            links.push(Link { rec: int(&c[0..4]), name: slot(&c[4..])? });
+        if ents.iter().filter(|e| e.len > 0).count() != live || !links.is_sorted_by_key(|l| l.rec) || links.iter().any(|l| l.name.len == 0) {
+            return None;
         }
-        let doubt = b[links_end..table_end].as_chunks::<8>().0.iter().map(|&c| u64::from_le_bytes(c)).collect();
-        let garbage = arena_len.checked_sub(used)?;
-        let fits = ents.iter().filter(|e| e.len > 0).count() == live && links.is_sorted_by_key(|l| l.rec) && links.iter().all(|l| l.name.len > 0);
-        fits.then_some((Index { ents, arena, live, garbage, settled: true, links, doubt, ..Self::default() }, jid, usn))
+        let mut idx = Index { ents, arena, live, garbage: arena_len.saturating_sub(used), settled: true, links, doubt, ..Self::default() };
+        // no name is shared in it: an older version wrote it. Once; from the next snapshot on they are.
+        if used <= arena_len { idx.compact(); }
+        Some((idx, jid, usn))
     }
 }

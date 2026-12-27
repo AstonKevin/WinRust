@@ -36,13 +36,12 @@ pub(crate) fn unsupported_fs_error(drive: char) -> String {
 }
 
 /// Loads a saved ReFS index snapshot if present and tagged with `REFS_JID`.
-pub(crate) fn load_saved_from_bytes(bytes: &[u8]) -> Option<(Index, i64)> {
-    let (idx, jid, usn) = Index::read_from(bytes)?;
+fn resumable((idx, jid, usn): (Index, u64, i64)) -> Option<(Index, i64)> {
     (jid == REFS_JID && usn >= 0).then_some((idx, usn))
 }
 
 pub(crate) fn load_saved(drive: char) -> Option<(Index, i64)> {
-    load_saved_from_bytes(&fs::read(index_path(drive)?).ok()?)
+    resumable(Index::read_file(&index_path(drive)?)?)
 }
 
 pub(crate) fn save(drive: char, sh: &Mutex<Shared>) {
@@ -205,7 +204,7 @@ mod tests {
         assert!(!saved_bytes.is_empty());
 
         // Reloads cleanly as a ReFS snapshot without touching any NTFS USN journal.
-        let (reloaded, usn) = load_saved_from_bytes(&saved_bytes).expect("valid ReFS snapshot");
+        let (reloaded, usn) = resumable(Index::read_from(&saved_bytes).unwrap()).expect("valid ReFS snapshot");
         assert_eq!(usn, 10);
         let (hits, total) = query(&reloaded, 'E', &["lib.rs".into()], &[]);
         assert_eq!(total, 1);
@@ -219,7 +218,7 @@ mod tests {
         // An NTFS snapshot (different jid) is rejected by ReFS loader.
         let mut ntfs_bytes = Vec::new();
         reloaded.write_to(&mut ntfs_bytes, 0x01DB_1234_5678_9ABC, 500).unwrap();
-        assert!(load_saved_from_bytes(&ntfs_bytes).is_none());
+        assert!(resumable(Index::read_from(&ntfs_bytes).unwrap()).is_none());
 
         // Step threshold avoids rewriting until REFS_SAVE_STEP changes accumulate.
         sh.lock().unwrap().usn += REFS_SAVE_STEP - 1;

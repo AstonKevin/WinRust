@@ -167,6 +167,8 @@ pub(crate) fn bar_uninstall() -> Result<(), String> {
     let exe = bar_dir().join("topbar.exe");
     if exe.is_file() && winrust_common::launch::executable_args(&exe, &["--claude-hooks", "off"]) {
         std::thread::sleep(std::time::Duration::from_millis(1500)); // shortcut: not awaited, see that it ran if hooks stay behind
+        // what is left of it shows an error box, on a desktop nobody may see: it kept the exe, and with it both folders, in place
+        let _ = run("taskkill", &["/f", "/im", "topbar.exe"]);
     }
     let exe = bar_dir().join("topbar.exe"); // a killed bar cannot restore the taskbar itself
     let r = if exe.is_file() { run(exe.to_str().unwrap(), &["--restore"]) } else { Ok(()) };

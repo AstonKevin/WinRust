@@ -1,4 +1,4 @@
-use crate::catalog::{Group, UPD_TASKS, WINGET_TASK, regs, services, upd_services};
+use crate::catalog::{GIVEN_BACK, Group, UPD_TASKS, WINGET_TASK, regs, services, upd_services};
 use crate::probe::{
     hosts_path, ps, psq, read_hosts, reg_set, run, starts_with_any, strip_block, task_enabled, undo_path,
     write_hosts,
@@ -112,10 +112,20 @@ pub(crate) fn restore_defender_exclusion(
     )))
 }
 
+/// The services an earlier debloat turned off and this one leaves alone, with the start mode its undo file `journal` holds.
+/// One that was off before debloat is not in it and stays off; the first entry is the oldest.
+pub(crate) fn to_give_back(journal: &str, query: impl Fn(&str) -> Option<&'static str>) -> Vec<(&'static str, &str)> {
+    let saved = |svc: &str| journal.lines().find_map(|l| match l.split('|').collect::<Vec<_>>()[..] {
+        ["svc", name, mode @ ("auto" | "delayed-auto" | "demand")] if name.eq_ignore_ascii_case(svc) => Some(mode),
+        _ => None,
+    });
+    GIVEN_BACK.into_iter().filter(|s| query(s) == Some("disabled")).filter_map(|s| Some((s, saved(s)?))).collect()
+}
+
 /// An undo file sits in ProgramData, where another user could have planted one: only what debloat itself changes is put back.
 pub(crate) fn known(entry: &UndoEntry<'_>) -> bool {
     match *entry {
-        UndoEntry::Service { name, .. } => services().iter().chain(&upd_services()).any(|s| s.0.eq_ignore_ascii_case(name)),
+        UndoEntry::Service { name, .. } => services().iter().chain(&upd_services()).map(|s| s.0).chain(GIVEN_BACK).any(|s| s.eq_ignore_ascii_case(name)),
         // debloat up to 0.8.8 wrote SubscribedContent-<id>Value, a name Windows does not read: its undo files must still work
         UndoEntry::Registry { key, value, .. } if value.starts_with("SubscribedContent-") && value.ends_with("Value") => known(&UndoEntry::Registry { key, value: &value.replace("Value", "Enabled"), previous: "-" }),
         UndoEntry::Registry { key, value, .. } => regs().into_iter().chain(ntfs_regs()).chain(bg_regs()).chain(vbs_regs()).any(|r| r.0.eq_ignore_ascii_case(key) && r.1.eq_ignore_ascii_case(value)),
@@ -198,3 +208,17 @@ pub(crate) fn undo(g: Group) -> Result<(), String> {
     undo_journal(&path, fs::read_to_string(&path), restore_entry)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn boot_diagnostics_come_back_only_where_debloat_took_them() {
+        let journal = "svc|DiagTrack|auto\nsvc|DPS|auto\nsvc|wdiservicehost|demand\nsvc|DPS|demand\n";
+        assert_eq!(to_give_back(journal, |_| Some("disabled")), [("DPS", "auto"), ("WdiServiceHost", "demand")]);
+        assert_eq!(to_give_back(journal, |s| Some(if s == "DPS" { "auto" } else { "disabled" })), [("WdiServiceHost", "demand")]);
+        assert!(to_give_back("", |_| Some("disabled")).is_empty());
+        assert!(services().iter().all(|s| !GIVEN_BACK.contains(&s.0)));
+        assert!(GIVEN_BACK.iter().all(|&name| known(&UndoEntry::Service { name, mode: "auto" })));
+    }
+}

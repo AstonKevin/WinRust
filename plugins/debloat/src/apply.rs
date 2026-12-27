@@ -273,6 +273,9 @@ pub(crate) fn apply(g: Group) -> Result<(), String> {
     let mut log = Log(f, path.clone());
     let result = (|| Ok::<u32, String>(match g {
         Group::Base => {
+            for (svc, mode) in crate::undo::to_give_back(&fs::read_to_string(&path).unwrap_or_default(), start_mode) {
+                println!("{}  {svc}: disabled -> {mode}", done(winrust_common::svc::set_start(svc, mode)));
+            }
             let failed = apply_services(&services(), &mut log)? + apply_regs(&regs(), &mut log)?;
             apply_tasks(TELEMETRY_TASKS, &mut log)?; // a task this Windows refuses to disable is printed, but must not fail the install
             failed

@@ -133,6 +133,20 @@ pub(super) fn stays_open(over: bool, quiet: u64, pinned: bool) -> bool {
     quiet < if pinned { PIN_MS } else if over { IDLE_MS } else { GRACE_MS }
 }
 
+/// How often the resting island looks around, by the time without a key or a pointer move: with nobody at the PC there is
+/// no pointer to open it for, and a changed volume may show a moment later. The first move is seen within `AWAY_MS`.
+pub(super) fn rest_ms(idle: u32) -> u32 {
+    if idle < 3000 { WATCH_MS } else { AWAY_MS }
+}
+
+/// Ms since the last key or pointer move of this session.
+pub(super) fn idle_ms() -> u32 {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut li = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    if unsafe { GetLastInputInfo(&mut li) } == 0 { return 0; }
+    (now() as u32).wrapping_sub(li.dwTime)
+}
+
 /// Which size the island wants now. Pure, so the rules have tests. `open`: the pointer opened it or a click keeps it
 /// open; `hud`: it has a change to show; `rest`: the setting (rest_mode); `covered`: a maximized window is under it.
 pub(super) fn target(open: bool, hud: bool, rest: u32, timer: bool, covered: bool, stats: bool) -> Size {

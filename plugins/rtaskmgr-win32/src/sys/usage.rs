@@ -52,12 +52,15 @@ pub fn process_usage() -> HashMap<u32, Usage> {
         written: u64,
         other: u64,
     }
-    let mut buf = vec![0u64; 1 << 16];
+    // as much as the last answer took and some room: with many threads the first size was too small every second, and all was asked twice
+    static ROOM: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1 << 16);
+    let mut buf = vec![0u64; ROOM.load(std::sync::atomic::Ordering::Relaxed)];
     for _ in 0..4 {
         let (len, mut need) = (buf.len() * 8, 0u32);
         let st = unsafe { NtQuerySystemInformation(5 /*SystemProcessInformation*/, buf.as_mut_ptr().cast(), len as u32, &mut need) };
         if st as u32 == 0xC000_0004 /*STATUS_INFO_LENGTH_MISMATCH*/ {
             buf = vec![0; need as usize / 8 + (1 << 13)]; // more may start before the next try
+            ROOM.store(buf.len(), std::sync::atomic::Ordering::Relaxed);
             continue;
         }
         if st < 0 {

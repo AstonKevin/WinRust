@@ -10,6 +10,7 @@ Each item says how far it was checked: **tests** (unit tests), **built** (compil
 
 - **FPS measurement** (*tests; checked against a program with known frame times, not in a real game yet*): on the Speed page: average FPS, FPS over the slowest 1% of frames and stutters of the game in front, from Windows' own frame events (DirectX 9-12, Vulkan, OpenGL), nothing injected. Next: before / after comparison of the Game profile.
 - **Quiet background programs, the tray** (*tests; not run on a live system, gain not measured*): programs closed to the tray are slowed too, once their window was open while the bar runs; Discord as well, unless it is in a call. What downloads or copies (over 200 KB/s) is left alone, like sound and heavy work.
+- **Lighter components** (*tests; on the owner's PC at rest: bar 80 -> 40 wakeups a second, rust-search 88 -> 58 MB; sign-in not tried yet*): rust-search keeps equal file names once and reads its saved index piece by piece; the island looks around less often while nobody touches the PC; sign-in programs start as the disk catches up instead of every 800 ms; debloat no longer turns off the services that record how long Windows took to start, and gives them back; a release stops when a running program exceeds its idle limits (`scripts/idle.ps1`). Removing the bar no longer leaves its folder behind when its helper stops at an error box.
 
 ### After v0.8.9
 

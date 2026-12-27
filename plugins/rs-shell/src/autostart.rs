@@ -1,3 +1,4 @@
+mod pace;
 pub(crate) mod store;
 
 use crate::lnk::lnk_target;

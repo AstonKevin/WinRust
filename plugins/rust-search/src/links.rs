@@ -194,7 +194,7 @@ mod tests {
         idx.remove(12);
         idx.doubt.push((3 << 48) | 11);
         let mut back = reload(&idx);
-        assert_eq!((back.len(), back.garbage, &back.doubt), (idx.len(), idx.garbage, &idx.doubt));
+        assert_eq!((back.len(), back.garbage, &back.doubt), (idx.len(), 0, &idx.doubt));
         back.shrink();
         assert_eq!(found(&reload(&back), "txt"), found(&idx, "txt"));
         assert_eq!(found(&back, "ключ"), [r"C:\b\ключ.txt"]);

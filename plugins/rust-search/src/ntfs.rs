@@ -219,7 +219,7 @@ pub(crate) fn index_path(drive: char) -> Option<PathBuf> {
 
 /// The saved index and the journal position to resume from, if it still fits this volume's journal.
 pub(crate) fn load_saved(drive: char, j: &USN_JOURNAL_DATA_V0) -> Option<(Index, i64)> {
-    let (idx, jid, usn) = Index::read_from(&fs::read(index_path(drive)?).ok()?)?;
+    let (idx, jid, usn) = Index::read_file(&index_path(drive)?)?;
     (jid != refs::REFS_JID && jid == j.UsnJournalID && usn >= j.FirstUsn && usn <= j.NextUsn).then_some((idx, usn))
 }
 

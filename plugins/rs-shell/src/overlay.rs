@@ -182,7 +182,7 @@ fn overlay_watch(policy: DesktopPolicy, desktop: PathBuf, up: impl Fn() -> bool)
                     start_app_runtime();
                     runtime_check = Some(Instant::now());
                 }
-                // Keep the heavy launches 800 ms apart on one worker, even on Store-only sign-ins.
+                // One worker starts the heavy programs one after another, as the disk catches up (`pace`), even on Store-only sign-ins.
                 if !missing_cmds.is_empty() || !pending.is_empty() {
                     let tasks = std::mem::take(&mut pending);
                     thread::spawn(move || store::replay(missing_cmds, tasks));
