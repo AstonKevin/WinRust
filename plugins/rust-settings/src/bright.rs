@@ -28,17 +28,17 @@ pub fn probe_light_sensor(done: impl FnOnce() + Send + 'static) {
         return;
     }
     std::thread::spawn(move || {
-        use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
-        if unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_err() {
-            SENSOR.store(0, Ordering::Release);
-            return;
-        }
-        let present = windows::Devices::Sensors::LightSensor::GetDefault().is_ok();
-        unsafe { RoUninitialize() };
+        let present = light_sensor();
         SENSOR.store(if present { 2 } else { 1 }, Ordering::Release);
         done();
     });
 }
+
+fn light_sensor() -> bool {
+    crate::sys::keep_winrt();
+    windows::Devices::Sensors::LightSensor::GetDefault().is_ok()
+}
+
 /// (the writer is running, the level it has to write next)
 static NEXT: Mutex<(bool, Option<(Screen, u8)>)> = Mutex::new((false, None));
 
@@ -137,7 +137,22 @@ pub fn set(v: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::percent;
+    use super::{light_sensor, percent};
+
+    /// Another thread that leaves COM for good used to unload the sensor's DLL: the second call crashed the program.
+    #[test]
+    fn the_sensor_can_be_asked_again_after_a_com_thread_ended() {
+        use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
+        for _ in 0..2 {
+            std::thread::spawn(|| unsafe {
+                RoInitialize(RO_INIT_MULTITHREADED).unwrap();
+                light_sensor();
+                RoUninitialize();
+            })
+            .join()
+            .unwrap();
+        }
+    }
 
     #[test]
     fn a_monitors_own_range_reads_in_percent() {

@@ -2,6 +2,13 @@
 use std::ptr::null_mut;
 use windows_sys::Win32::{Foundation::*, System::Registry::*, UI::WindowsAndMessaging::*};
 
+/// Keeps WinRT loaded until the program ends. The `windows` crate stores WinRT class factories for good, while Windows unloads
+/// their DLLs with the last COM thread: the next call then ran into freed memory. Threads need no `RoInitialize` after it.
+pub fn keep_winrt() {
+    static KEEP: std::sync::Once = std::sync::Once::new();
+    KEEP.call_once(|| _ = unsafe { windows::Win32::System::Com::CoIncrementMTAUsage() });
+}
+
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }

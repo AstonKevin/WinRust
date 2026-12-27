@@ -154,6 +154,7 @@ fn main() {
         }
     } else { None };
     audio::init();
+    sys::keep_winrt(); // Bluetooth, Wi-Fi and the radios use it too
     unsafe {
         let (mut token, mut input): (usize, windows_sys::Win32::Graphics::GdiPlus::GdiplusStartupInput) = (0, std::mem::zeroed());
         input.GdiplusVersion = 1;
