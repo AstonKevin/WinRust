@@ -59,9 +59,10 @@ pub(super) unsafe fn handle_shortcuts(k: &KBDLLHOOKSTRUCT, down0: bool) -> bool 
             (Action::TilerMoveUp, T::MoveUp), (Action::TilerMoveDown, T::MoveDown),
             (Action::TilerGapMore, T::GapMore), (Action::TilerGapLess, T::GapLess),
             (Action::TilerPromote, T::Promote), (Action::TilerWider, T::Wider), (Action::TilerNarrower, T::Narrower),
+            (Action::BarCloseWindow, T::Close),
         ];
         for (action, command) in tiler_keys {
-            if (matches!(command, T::Toggle) || crate::tiler::on()) && is(action) {
+            if (matches!(command, T::Toggle | T::Close) || crate::tiler::on()) && is(action) {
                 if down0 && WIN_HELD.swap(k.vkCode, Relaxed) != k.vkCode {
                     eat_win();
                     PostMessageW(BAR.load(Relaxed) as HWND, TILER, command as usize, 0);

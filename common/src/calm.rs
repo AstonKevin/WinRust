@@ -1,6 +1,7 @@
-//! "Quiet background programs" (the task manager's Speed page, off by default): programs whose windows are all minimized get EcoQoS
-//! and a lower memory priority, so that Windows takes memory from them first. Brought back to the front they are at full speed at once.
-//! Left alone: what plays or records sound, what works hard (a render, a build), and what already runs in efficiency mode.
+//! "Quiet background programs" (the task manager's Speed page, off by default): programs whose windows are all minimized or closed to
+//! the tray get EcoQoS and a lower memory priority, so that Windows takes memory from them first. Brought back to the front they are at
+//! full speed at once. Left alone: what plays or records sound (calls too), what works hard (a render, a build), what downloads or
+//! copies, and what already runs in efficiency mode.
 //! What we slowed is marked by its memory priority, `MARK`, not remembered here: a restarted topbar still finds and wakes it.
 use crate::eco::{KEEP, TICK, hog, open, processes, throttle, times};
 use std::{
@@ -8,6 +9,7 @@ use std::{
     collections::{HashMap, HashSet},
     path::PathBuf,
     ptr::null_mut,
+    sync::Mutex,
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HANDLE, HWND, LPARAM, RECT},
@@ -21,8 +23,21 @@ const MARK: MEMORY_PRIORITY = MEMORY_PRIORITY_MEDIUM;
 /// On top of `eco::KEEP`: file managers may be copying; what runs in a terminal is not seen as a window of its own.
 const KEEP_TOO: &[&str] = &[
     "explorer.exe", "rust-explorer.exe", "applicationframehost.exe", "windowsterminal.exe", "openconsole.exe", "conhost.exe", "cmd.exe",
-    "powershell.exe", "pwsh.exe",
+    "powershell.exe", "pwsh.exe", "autohotkey.exe", "autohotkey32.exe", "autohotkey64.exe", "autohotkeyu64.exe", // hotkeys must not lag
 ];
+
+/// In `eco::KEEP` for its calls, but here a call is seen by its sound: without one it is slowed like the rest.
+const BY_SOUND: &str = "discord.exe";
+
+/// Bytes a program moves during one tick (`traffic`) that mean a download or a copy (200 KB/s); idle chat programs stay under a tenth.
+const LOADS: u64 = 1 << 20;
+
+/// The processes with a tray icon, from topbar's once-a-second look.
+static TRAY: Mutex<Vec<u32>> = Mutex::new(vec![]);
+
+pub fn set_tray(pids: Vec<u32>) {
+    *TRAY.lock().unwrap() = pids;
+}
 
 /// The switch file (rtaskmgr's Speed page writes it, topbar's thread acts on it).
 pub fn auto_file() -> Option<PathBuf> {
@@ -97,17 +112,40 @@ fn windows() -> HashMap<u32, bool> {
     m
 }
 
+/// Bytes an open process moved so far: files in full, sockets only in part (a download is seen by what it writes to the disk).
+fn traffic(h: HANDLE) -> u64 {
+    let mut c: IO_COUNTERS = unsafe { std::mem::zeroed() };
+    unsafe { GetProcessIoCounters(h, &mut c) };
+    c.ReadTransferCount.wrapping_add(c.WriteTransferCount).wrapping_add(c.OtherTransferCount)
+}
+
+/// (CPU time, bytes) of a program during the last tick.
+fn busy((cpu, bytes): (u64, u64)) -> bool {
+    hog(cpu) || bytes >= LOADS
+}
+
 /// The programs to slow, by exe name: a browser is many processes, and only one of them owns the windows and another one the sound.
-fn to_calm(procs: &[(u32, String)], windows: &HashMap<u32, bool>, sound: &HashSet<u32>, cpu: &HashMap<&str, u64>) -> HashSet<String> {
+fn to_calm(procs: &[(u32, String)], windows: &HashMap<u32, bool>, closed: &HashSet<u32>, sound: &HashSet<u32>, used: &HashMap<&str, (u64, u64)>) -> HashSet<String> {
     let names = |pick: &dyn Fn(u32) -> bool| -> HashSet<&str> { procs.iter().filter(|p| pick(p.0)).map(|p| p.1.as_str()).collect() };
-    let minimized = names(&|p| windows.get(&p) == Some(&false));
+    let away = names(&|p| windows.get(&p) == Some(&false) || closed.contains(&p));
     let awake = names(&|p| windows.get(&p) == Some(&true) || sound.contains(&p));
-    minimized.into_iter().filter(|n| !awake.contains(n) && !KEEP.contains(n) && !KEEP_TOO.contains(n) && !cpu.get(n).is_some_and(|&c| hog(c))).map(str::to_string).collect()
+    let kept = |n| n != BY_SOUND && KEEP.contains(&n) || KEEP_TOO.contains(&n);
+    away.into_iter().filter(|&n| !awake.contains(n) && !kept(n) && !used.get(n).is_some_and(|&u| busy(u))).map(str::to_string).collect()
+}
+
+/// The processes closed to the tray: an icon there, no window now, but one seen before. `seen` is brought up to date.
+/// shortcut: a program that started straight into the tray, or was closed before topbar started, counts only after its window was
+/// open once; an icon alone does not tell it from a driver's or a hotkey tool.
+fn closed_to_tray(seen: &mut HashSet<u32>, alive: &HashSet<u32>, windows: &HashMap<u32, bool>, tray: &[u32]) -> HashSet<u32> {
+    seen.retain(|p| alive.contains(p)); // a reused pid is another program
+    seen.extend(windows.keys());
+    tray.iter().copied().filter(|p| seen.contains(p) && !windows.contains_key(p)).collect()
 }
 
 thread_local! {
     static CALM: RefCell<HashSet<String>> = RefCell::default();
-    static CPU: RefCell<HashMap<u32, u64>> = RefCell::default();
+    static USED: RefCell<HashMap<u32, (u64, u64)>> = RefCell::default();
+    static SEEN: RefCell<HashSet<u32>> = RefCell::default();
     /// Starts true: a bar that was killed may have left programs slowed.
     static WAS_ON: Cell<bool> = const { Cell::new(true) };
 }
@@ -118,7 +156,7 @@ fn tick(playing: fn() -> Option<HashSet<u32>>) {
         if WAS_ON.replace(false) {
             wake_all();
             CALM.take();
-            CPU.take();
+            USED.take();
         }
         return;
     }
@@ -126,18 +164,25 @@ fn tick(playing: fn() -> Option<HashSet<u32>>) {
     let me = std::process::id();
     let procs: Vec<(u32, String)> = processes().into_iter().filter(|p| p.0 > 4 && p.0 != me).collect();
     let open: Vec<(&(u32, String), HANDLE)> = procs.iter().filter_map(|p| Some((p, open(p.0)?))).collect();
-    let before = CPU.take();
-    let (mut now, mut used) = (HashMap::new(), HashMap::<&str, u64>::new());
+    let before = USED.take();
+    let (mut now, mut used) = (HashMap::new(), HashMap::<&str, (u64, u64)>::new());
     for ((pid, name), h) in &open {
         if let Some((_, total)) = unsafe { times(*h) } {
-            now.insert(*pid, total);
-            *used.entry(name).or_default() += before.get(pid).map_or(0, |b| total.saturating_sub(*b));
+            let bytes = traffic(*h);
+            now.insert(*pid, (total, bytes));
+            if let Some(b) = before.get(pid) {
+                let u = used.entry(name).or_default();
+                *u = (u.0 + total.saturating_sub(b.0), u.1 + bytes.saturating_sub(b.1));
+            }
         }
     }
-    CPU.set(now);
+    USED.set(now);
+    let windows = windows();
+    let alive = procs.iter().map(|p| p.0).collect();
+    let closed = SEEN.with_borrow_mut(|s| closed_to_tray(s, &alive, &windows, &TRAY.lock().unwrap()));
     // the first round does not know yet who is busy; without the list of sounds nobody is slowed
     let calm_now = match playing() {
-        Some(sound) if !before.is_empty() => to_calm(&procs, &windows(), &sound, &used),
+        Some(sound) if !before.is_empty() => to_calm(&procs, &windows, &closed, &sound, &used),
         _ => HashSet::new(),
     };
     for ((_, name), h) in open {
@@ -183,12 +228,40 @@ mod tests {
 
     #[test]
     fn who_is_slowed() {
-        let procs: Vec<(u32, String)> = [(10, "edge.exe"), (11, "edge.exe"), (20, "music.exe"), (21, "music.exe"), (30, "render.exe"), (40, "two.exe"), (41, "two.exe"), (50, "tray.exe"), (60, "cmd.exe"), (70, "discord.exe")].map(|(p, n)| (p, n.to_string())).into();
-        let windows = HashMap::from([(10, false), (20, false), (30, false), (40, false), (41, true), (60, false), (70, false)]);
-        let got = to_calm(&procs, &windows, &HashSet::from([21]), &HashMap::from([("render.exe", 40_000_000), ("edge.exe", 1_000_000)]));
-        // not: sound in a process without a window, busy, a second window open, no window at all, a terminal, voice chat
-        assert_eq!(got, HashSet::from(["edge.exe".to_string()]));
+        let procs: Vec<(u32, String)> = [(10, "edge.exe"), (11, "edge.exe"), (20, "music.exe"), (21, "music.exe"), (30, "render.exe"), (40, "two.exe"), (41, "two.exe"), (50, "tray.exe"), (60, "cmd.exe"), (70, "discord.exe"), (80, "obs64.exe"), (90, "chat.exe"), (91, "chat.exe"), (100, "load.exe"), (110, "call.exe")].map(|(p, n)| (p, n.to_string())).into();
+        let windows = HashMap::from([(10, false), (20, false), (30, false), (40, false), (41, true), (60, false), (70, false), (80, false)]);
+        let closed = HashSet::from([90, 100, 110]);
+        let got = to_calm(&procs, &windows, &closed, &HashSet::from([21, 110]), &HashMap::from([("render.exe", (40_000_000, 0)), ("edge.exe", (1_000_000, LOADS - 1)), ("load.exe", (0, LOADS))]));
+        // not: sound in a process without a window, busy, a second window open, never a window, a terminal, streaming, a download, a call
+        assert_eq!(got, HashSet::from(["edge.exe", "discord.exe", "chat.exe"].map(str::to_string)));
+        let in_call = to_calm(&procs, &windows, &closed, &HashSet::from([70]), &HashMap::new());
+        assert!(!in_call.contains("discord.exe"), "a call has sound");
         assert!(KEEP_TOO.iter().all(|k| k.to_lowercase() == *k), "names are compared in lower case");
+    }
+
+    #[test]
+    fn closed_to_the_tray() {
+        let (mut seen, tray) = (HashSet::new(), [1, 2, 3]);
+        let alive = HashSet::from([1, 2, 3, 4]);
+        // 1 and 4 have a window, 2 is minimized, 3 is an icon only
+        assert!(closed_to_tray(&mut seen, &alive, &HashMap::from([(1, true), (2, false), (4, true)]), &tray).is_empty());
+        // all windows closed: 4 has no icon, 3 never had a window
+        assert_eq!(closed_to_tray(&mut seen, &alive, &HashMap::new(), &tray), HashSet::from([1, 2]));
+        assert_eq!(closed_to_tray(&mut seen, &alive, &HashMap::from([(1, true)]), &tray), HashSet::from([2]), "opened again");
+        closed_to_tray(&mut seen, &HashSet::from([1]), &HashMap::new(), &tray);
+        assert_eq!(closed_to_tray(&mut seen, &alive, &HashMap::new(), &tray), HashSet::from([1]), "2 ended, its pid was reused");
+    }
+
+    #[test]
+    fn counts_traffic() {
+        let h = open(std::process::id()).unwrap();
+        let before = traffic(h);
+        let f = std::env::temp_dir().join(format!("winrust-calm-{}.tmp", std::process::id()));
+        std::fs::write(&f, vec![0u8; LOADS as usize]).unwrap();
+        std::fs::remove_file(&f).unwrap();
+        let bytes = traffic(h) - before;
+        unsafe { CloseHandle(h) };
+        assert!(busy((0, bytes)), "{bytes}");
     }
 
     #[test]

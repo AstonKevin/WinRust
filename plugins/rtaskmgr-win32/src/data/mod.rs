@@ -148,7 +148,7 @@ pub struct Data {
     sig: suspect::SigCache,
     assessed: assess::Assessed,
     pub net: HashMap<u32, f64>,
-    pub etw: Option<net::Session>,
+    pub etw: Option<crate::etw::Session>,
     /// Готовится в фоновом потоке при запуске (#1790): адаптеры и счётчики PDH.
     warm: Option<std::sync::mpsc::Receiver<warm::WarmInit>>,
     pub sample: perf::Sample,

@@ -50,7 +50,7 @@ pub(super) fn run() {
         if winrust_common::launch::args().any(|a| a == "--restore") {
             init_dpi_awareness(); // monitor, bar and work-area rectangles in real pixels here too
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            touchpad::give_back(); system_theme::restore(); // a killed bar left Windows' swipes or tray theme changed
+            touchpad::give_back(); system_theme::restore(); crate::tiler::undress_all(); // a killed bar left Windows' swipes or tray theme changed
             barmon::apply();
             restore_taskbar();
             announce(); // a killed bar took its tray icons with it; apps re-register with explorer
@@ -192,7 +192,7 @@ pub(super) fn run() {
         SHOWN.set(std::fs::read_to_string(appdata_file("topbar-tray.txt")).ok().map(|s| s.lines().map(str::to_string).collect()).or_else(windows_promoted));
         load_pins();
         fly::init(GetModuleHandleW(null()));
-        // Speed-page helpers: efficiency mode (Game profile, minimized programs), auto standby purge, packaged shell-process block guard
+        // Speed-page helpers: efficiency mode (Game profile, minimized and tray programs), auto standby purge, packaged shell-process block guard
         for f in [winrust_common::eco::auto_loop as fn(), || winrust_common::calm::auto_loop(winrust_common::audio::playing), winrust_common::mem::auto_loop, winrust_common::shell_block::guard_loop] { thread::spawn(f); }
         let hi = GetModuleHandleW(null());
         let class = wide("topbar");

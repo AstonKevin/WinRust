@@ -161,7 +161,9 @@ Ctrl+Shift+Esc ile Görev Yöneticisi açılır. Sistem dosyasına dokunulmadan 
 **Hız** sayfasında isteğe bağlı, geri alınabilen ayarlar bulunur.
 
 - Oyun ve İş profilleri arka plan hizmetlerini durdurabilir, başlatıcıları ve eşitleme uygulamalarını kapatıp yeniden başlatabilir. Oyun profili açıkken bir işlemci çekirdeğini meşgul eden arka plan programları verimlilik moduna alınır.
+- Bir oyunun FPS değeri ölçülebilir (ortalama, en yavaş %1 kare, takılmalar). Veriler Windows’un kendi olaylarından gelir, oyuna hiçbir şey enjekte edilmez.
 - Beklemedeki bellek önbelleği hemen veya topbar çalışırken otomatik temizlenebilir.
+- Simge durumuna küçültülen veya tepsiye kapatılan programlar topbar çalışırken verimlilik moduna alınabilir; pencere açılınca hemen tam hıza dönerler.
 - Windows Başlat menüsü, Pencere Öğeleri ve Telefon Bağlantısı işlemleri engellenebilir. Üçüncü taraf güncelleyicilerin yerine haftada bir `winget upgrade` çalıştırılabilir.
 - Derleme önbellekleri ve oyun kitaplıkları Defender taramalarının dışında tutulabilir. NTFS’te son erişim zamanı ve 8.3 biçimindeki kısa adlar kapatılabilir. Reklamları engelleyen bir hosts dosyası kullanılabilir.
 - Store uygulamalarının arka planda çalışması, eşler arası güncelleme paylaşımı ve başlangıç gecikmesi kapatılabilir. Defender’ın zamanlanmış taramaları düşük önceliğe alınabilir.

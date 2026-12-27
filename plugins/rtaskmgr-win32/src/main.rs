@@ -5,7 +5,9 @@ mod app;
 mod boost;
 mod data;
 mod draw;
+mod etw;
 mod events;
+mod fps;
 mod gpu;
 mod hw;
 mod model;
@@ -101,6 +103,10 @@ fn main() {
         }
     }
     let args: Vec<String> = winrust_common::launch::args().skip(1).collect();
+    // --fps-selftest <файл> <секунды>: замер окна на переднем плане, итог в файл
+    if let [a, out, secs, ..] = &args[..] && a == "--fps-selftest" {
+        return fps::selftest(out, secs.parse().unwrap_or(10));
+    }
     // установщик при удалении: вернуть всё, что включили на странице «Ускорение» (код выхода 1 = что-то не вернулось)
     if args.first().is_some_and(|a| a == "--undo-speed") {
         let errs = boost::undo_all();

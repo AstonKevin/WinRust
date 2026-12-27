@@ -263,6 +263,7 @@ impl App {
         if let Some(s) = self.data.borrow_mut().etw.take() {
             crate::net::stop(s);
         }
+        crate::fps::abort();
         self.tray.set_visibility(false);
         nwg::stop_thread_dispatch();
     }

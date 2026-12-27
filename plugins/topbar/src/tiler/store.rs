@@ -1,4 +1,4 @@
-//! `%APPDATA%\topbar-tiler.txt`: the settings ("on mode gap ratio ring"), then one line per tiled window with its place from
+//! `%APPDATA%\topbar-tiler.txt`: the settings ("on mode gap ratio ring bare"), then one line per tiled window with its place from
 //! before tiling ("hwnd pid show left top right bottom"), so a bar that was killed can still give the windows back. Pure.
 use super::layout::{Mode, Rect};
 
@@ -10,19 +10,21 @@ pub(crate) struct Saved {
     pub ratio: i32,
     /// The glowing ring around the tile in front.
     pub ring: bool,
+    /// Tiles without title bars.
+    pub bare: bool,
     /// (window, process, show state, normal rectangle)
     pub wins: Vec<(isize, u32, u32, Rect)>,
 }
 
 impl Default for Saved {
     fn default() -> Self {
-        Saved { on: false, mode: Mode::Dwindle, gap: 8, ratio: 50, ring: true, wins: Vec::new() }
+        Saved { on: false, mode: Mode::Dwindle, gap: 8, ratio: 50, ring: true, bare: false, wins: Vec::new() }
     }
 }
 
 pub(crate) fn format(s: &Saved) -> String {
     let mode = if s.mode == Mode::Master { "master" } else { "dwindle" };
-    let mut out = format!("{} {mode} {} {} {}\n", s.on as u8, s.gap, s.ratio, s.ring as u8);
+    let mut out = format!("{} {mode} {} {} {} {}\n", s.on as u8, s.gap, s.ratio, s.ring as u8, s.bare as u8);
     for &(w, pid, show, [l, t, r, b]) in &s.wins {
         out += &format!("{w} {pid} {show} {l} {t} {r} {b}\n");
     }
@@ -41,6 +43,7 @@ pub(crate) fn parse(text: &str) -> Saved {
         gap: number(2, d.gap).clamp(0, 64),
         ratio: number(3, d.ratio).clamp(20, 80),
         ring: head.get(4) != Some(&"0"),
+        bare: head.get(5) == Some(&"1"),
         wins: lines.filter_map(|l| {
             let v: Vec<i64> = l.split_whitespace().map(|n| n.parse().ok()).collect::<Option<_>>()?;
             let &[w, pid, show, a, b, c, d] = v.as_slice() else { return None };
@@ -55,7 +58,7 @@ mod tests {
 
     #[test]
     fn what_is_written_reads_back() {
-        let s = Saved { on: true, mode: Mode::Master, gap: 12, ratio: 65, ring: false, wins: vec![(0x1234, 42, 1, [-1920, 0, -960, 540])] };
+        let s = Saved { on: true, mode: Mode::Master, gap: 12, ratio: 65, ring: false, bare: true, wins: vec![(0x1234, 42, 1, [-1920, 0, -960, 540])] };
         assert_eq!(parse(&format(&s)), s);
     }
 

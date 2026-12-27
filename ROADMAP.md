@@ -6,6 +6,11 @@ Each item says how far it was checked: **tests** (unit tests), **built** (compil
 
 ## Done
 
+### After v0.9.0
+
+- **FPS measurement** (*tests; checked against a program with known frame times, not in a real game yet*): on the Speed page: average FPS, FPS over the slowest 1% of frames and stutters of the game in front, from Windows' own frame events (DirectX 9-12, Vulkan, OpenGL), nothing injected. Next: before / after comparison of the Game profile.
+- **Quiet background programs, the tray** (*tests; not run on a live system, gain not measured*): programs closed to the tray are slowed too, once their window was open while the bar runs; Discord as well, unless it is in a call. What downloads or copies (over 200 KB/s) is left alone, like sound and heavy work.
+
 ### After v0.8.9
 
 - **Quiet background programs** (*tests; not run on a live system, gain not measured*): a new switch on the Speed page, off by default: programs with all windows minimized get efficiency mode and a lower memory priority, and full speed again once a window is restored.

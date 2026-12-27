@@ -107,11 +107,66 @@ pub(super) unsafe fn plain_border(w: HWND) {
     windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(w, 34, &default as *const u32 as _, 4); // DWMWA_BORDER_COLOR
 }
 
+pub(super) static BARE: AtomicBool = AtomicBool::new(false);
+/// Set on a window whose title we took off. It lives on the window itself, so it outlasts a killed bar.
+const UNDRESSED: &str = "WinRust.NoTitle";
+
+/// Are tiles shown without their title bars?
+pub(crate) fn titleless() -> bool {
+    BARE.load(Relaxed)
+}
+
+/// A program that draws its own title (a browser, Discord) has its content up to the top edge: taking the caption
+/// style from it gains nothing and can break its layout.
+fn draws_own_title(top_to_content: i32) -> bool {
+    top_to_content < 16
+}
+
+/// Takes the title bar off `w`, or gives back the one we took.
+pub(super) unsafe fn dress(w: HWND, bare: bool) {
+    let name = wide(UNDRESSED);
+    let style = GetWindowLongW(w, GWL_STYLE) as u32;
+    let ours = !GetPropW(w, name.as_ptr()).is_null();
+    let new = if bare && style & WS_CAPTION == WS_CAPTION && IsIconic(w) == 0 && IsHungAppWindow(w) == 0 {
+        let mut origin = POINT { x: 0, y: 0 };
+        if ClientToScreen(w, &mut origin) == 0 || draws_own_title(origin.y - visible(w)[1]) || SetPropW(w, name.as_ptr(), 1 as _) == 0 {
+            return;
+        }
+        style & !WS_CAPTION
+    } else if !bare && ours {
+        RemovePropW(w, name.as_ptr());
+        style | WS_CAPTION
+    } else {
+        return;
+    };
+    SetWindowLongW(w, GWL_STYLE, new as i32);
+    SetWindowPos(w, null_mut(), 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+}
+
+unsafe extern "system" fn undress_one(w: HWND, _: LPARAM) -> i32 {
+    dress(w, false);
+    1
+}
+
+pub(crate) unsafe fn set_titleless(on: bool) {
+    BARE.store(on, Relaxed);
+    super::save();
+    if super::on() {
+        super::relay();
+    }
+}
+
+/// `topbar --restore`: titles back on every window a killed bar left without one.
+pub(crate) unsafe fn undress_all() {
+    EnumWindows(Some(undress_one), 0);
+}
+
 /// Puts a window back as it was before tiling, without raising or un-minimizing it.
 pub(super) unsafe fn give_back(w: HWND, pid: u32, mut place: WINDOWPLACEMENT) {
     if pid_of(w) != pid {
         return;
     }
+    dress(w, false);
     super::anim::cancel(w);
     if IsIconic(w) != 0 {
         place.showCmd = SW_SHOWMINNOACTIVE as u32;
@@ -122,4 +177,13 @@ pub(super) unsafe fn give_back(w: HWND, pid: u32, mut place: WINDOWPLACEMENT) {
     }
     place.flags |= WPF_ASYNCWINDOWPLACEMENT;
     SetWindowPlacement(w, &place);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_window_with_its_own_title_keeps_its_style() {
+        assert!(super::draws_own_title(0) && super::draws_own_title(8));
+        assert!(!super::draws_own_title(31) && !super::draws_own_title(62));
+    }
 }

@@ -6,6 +6,11 @@ Chaque élément indique le niveau de vérification : **tests** (tests unitaires
 
 ## Terminé
 
+### Après v0.9.0
+
+- **Mesure des FPS** (*testé ; comparé à un programme aux durées d’images connues, pas encore dans un vrai jeu*) : sur la page Vitesse : FPS moyens, FPS du 1 % d’images les plus lentes et saccades du jeu au premier plan, d’après les événements de Windows (DirectX 9-12, Vulkan, OpenGL), sans injection. Ensuite : comparaison avant / après du profil Jeu.
+- **Programmes discrets : la zone de notification** (*testé ; jamais lancé sur un système réel, gain non mesuré*) : les programmes fermés dans la zone de notification sont ralentis aussi, si leur fenêtre a été ouverte pendant que la barre tourne ; Discord également, sauf pendant un appel. Ce qui télécharge ou copie (plus de 200 Ko/s) est laissé tranquille, comme le son et le travail intensif.
+
 ### Après v0.8.9
 
 - **Programmes discrets en arrière-plan** (*testé ; jamais lancé sur un système réel, gain non mesuré*) : une nouvelle option de la page Vitesse, désactivée par défaut : les programmes dont toutes les fenêtres sont réduites passent en mode efficacité avec une priorité mémoire plus basse, et retrouvent leur pleine vitesse dès qu’une fenêtre est restaurée.

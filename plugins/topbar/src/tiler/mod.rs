@@ -17,7 +17,7 @@ use places::*;
 use actions::*;
 pub(crate) use actions::{adopt, dropped, follow, released, settle, under_pointer};
 pub(crate) use anim::{cancel, glide};
-pub(crate) use windows::{Aware, put};
+pub(crate) use windows::{Aware, put, set_titleless, titleless, undress_all};
 
 static ON: AtomicBool = AtomicBool::new(false);
 static RING: AtomicBool = AtomicBool::new(true);
@@ -27,14 +27,14 @@ pub(crate) const SETTLE_TIMER: usize = 61;
 #[derive(Clone, Copy)]
 pub(crate) enum Command {
     Toggle, Layout, Float, FocusLeft, FocusRight, FocusUp, FocusDown, MoveLeft, MoveRight, MoveUp, MoveDown,
-    GapMore, GapLess, Promote, Wider, Narrower,
+    GapMore, GapLess, Promote, Wider, Narrower, Close,
 }
 
 /// `Command` by its number, as the keyboard hook posts it.
-const COMMANDS: [Command; 16] = [
+const COMMANDS: [Command; 17] = [
     Command::Toggle, Command::Layout, Command::Float, Command::FocusLeft, Command::FocusRight, Command::FocusUp,
     Command::FocusDown, Command::MoveLeft, Command::MoveRight, Command::MoveUp, Command::MoveDown, Command::GapMore,
-    Command::GapLess, Command::Promote, Command::Wider, Command::Narrower,
+    Command::GapLess, Command::Promote, Command::Wider, Command::Narrower, Command::Close,
 ];
 
 struct Win {
@@ -83,6 +83,7 @@ fn save() {
         gap: s.gap,
         ratio: s.ratio,
         ring: ringed(),
+        bare: titleless(),
         wins: s.order.iter().chain(s.floating.iter().filter_map(|f| f.1.as_ref())).map(|o| {
             let r = o.before.rcNormalPosition;
             (o.w as isize, o.pid, o.before.showCmd, [r.left, r.top, r.right, r.bottom])
@@ -108,6 +109,7 @@ pub(crate) fn load() {
     });
     ON.store(saved.on, Relaxed);
     RING.store(saved.ring, Relaxed);
+    BARE.store(saved.bare, Relaxed);
 }
 
 /// WinRust Settings writes the choice into the file and asks the bar to read its options again.
@@ -150,6 +152,9 @@ pub(crate) unsafe fn sync(open: &[HWND]) {
             }
         }
     });
+    // a maximized window keeps its title: without one the bar could take it for a full screen app
+    let dressed: Vec<(HWND, bool)> = STATE.with_borrow(|s| s.order.iter().map(|o| (o.w, o.zoomed)).collect());
+    dressed.into_iter().for_each(|(w, zoomed)| dress(w, titleless() && !zoomed));
     let new: Vec<Win> = STATE.with_borrow(|s| {
         let fresh = |w: HWND| !s.floating.iter().any(|f| f.0 == w) && !s.order.iter().any(|o| o.w == w) && tileable(w);
         let mut v: Vec<Win> = open.iter().filter(|&&w| fresh(w)).filter_map(|&w| {
@@ -187,6 +192,7 @@ pub(crate) unsafe fn sync(open: &[HWND]) {
     });
     let moved = !moves.is_empty();
     for (w, to) in moves {
+        dress(w, titleless() && IsZoomed(w) == 0); // the new ones: before they are placed
         if Some(w) == opened { put_now(w, to) } else { put(w, to) }
     }
     anim::ring(framed.filter(|&w| ringed() && w != held()).map(|w| (w, pal().accent)));
@@ -265,6 +271,14 @@ unsafe fn adjust(f: impl FnOnce(&mut State)) {
 pub(crate) unsafe fn command(c: usize) {
     let Some(&c) = COMMANDS.get(c) else { return };
     let _aware = Aware::new();
+    if matches!(c, Command::Close) {
+        // only a window the bar lists: closing the desktop would ask to shut Windows down
+        let front = GetForegroundWindow();
+        if open_windows().contains(&front) {
+            close_window(front);
+        }
+        return;
+    }
     if !on() {
         if matches!(c, Command::Toggle) {
             ON.store(true, Relaxed);
@@ -274,6 +288,7 @@ pub(crate) unsafe fn command(c: usize) {
         return;
     }
     match c {
+        Command::Close => {}
         Command::Toggle => stop(),
         Command::Layout => adjust(|s| s.mode = if s.mode == Mode::Dwindle { Mode::Master } else { Mode::Dwindle }),
         Command::Float => toggle_float(),
