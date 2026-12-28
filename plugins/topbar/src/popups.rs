@@ -153,6 +153,16 @@ pub(crate) unsafe fn hide_tip_for_fullscreen(bar: HWND) {
     }
 }
 
+/// Bounds popup height to `cap_px` and the monitor height so long text never overflows off screen.
+pub(super) fn tip_popup_size(tw_px: i32, th_px: i32, pad_x: i32, pad_y: i32, mon_h: i32, cap_px: i32) -> (i32, i32) {
+    let limit = cap_px.min((mon_h - pad_y).max(pad_y)).max(pad_y);
+    (tw_px.max(0) + pad_x, (th_px.max(0) + pad_y).min(limit))
+}
+
+pub(super) fn tip_draw_flags(center: bool) -> u32 {
+    (if center { DT_CENTER } else { DT_LEFT }) | DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS
+}
+
 /// Shows `s` in a small rounded popup above the bar, centered on screen x `cx`. `buttons`: the screenshot
 /// notice's bar instead — the picture, its time and size, and Copy / Edit / folder / ×. Returns false when
 /// suppressed or empty.
@@ -194,15 +204,20 @@ pub(super) unsafe fn show_tip_at(s: String, cx: i32, buttons: bool, anchor: Opti
     SelectObject(dc, of);
     DeleteObject(f);
     ReleaseDC(tw, dc);
-    let (w, h) = (tw_px + sc(16), th_px + sc(10));
+    let mut anchor_rc = RECT::default();
+    let has_anchor_rc = anchor.is_some_and(|a| {
+        let mut mi: MONITORINFO = zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as _;
+        let ok = GetMonitorInfoW(MonitorFromPoint(a.center(), MONITOR_DEFAULTTONEAREST), &mut mi) != 0;
+        if ok { anchor_rc = mi.rcMonitor; }
+        ok
+    });
+    let mon_h = if has_anchor_rc { anchor_rc.bottom - anchor_rc.top } else { crate::barmon::height() };
+    let (w, h) = tip_popup_size(tw_px, th_px, sc(16), sc(10), mon_h, sc(240));
     TIP.set(s);
     TIP_BTNS.set(Vec::new());
     if let Some(anchor) = anchor {
-        let pt = anchor.center();
-        let mut mi: MONITORINFO = zeroed();
-        mi.cbSize = size_of::<MONITORINFO>() as _;
-        GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mut mi);
-        let (x, y) = anchor.position(mi.rcMonitor, w, h);
+        let (x, y) = anchor.position(anchor_rc, w, h);
         SetWindowRgn(tw, CreateRoundRectRgn(0, 0, w + 1, h + 1, rr(8), rr(8)), 1);
         SetWindowPos(tw, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else { place_tip(tw, w, h, cx, 8); }
@@ -390,5 +405,17 @@ mod vol_osd_tests {
         assert_eq!(OSD_SWP_FLAGS & SWP_SHOWWINDOW, SWP_SHOWWINDOW);
         assert_eq!(OSD_SWP_FLAGS & SWP_NOOWNERZORDER, SWP_NOOWNERZORDER);
         assert_eq!(OSD_SWP_FLAGS & SWP_NOZORDER, 0); // must actually raise to HWND_TOPMOST
+    }
+
+    #[test]
+    fn tip_popup_size_clamps_tall_text_and_respects_monitor_height() {
+        use super::{DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_WORDBREAK, tip_draw_flags, tip_popup_size};
+        assert_eq!(tip_popup_size(120, 18, 16, 10, 1080, 240), (136, 28));
+        assert_eq!(tip_popup_size(260, 110, 16, 10, 1080, 240), (276, 120));
+        assert_eq!(tip_popup_size(280, 1800, 16, 10, 1080, 240), (296, 240));
+        assert_eq!(tip_popup_size(280, 500, 16, 10, 200, 240), (296, 190));
+        assert_eq!(tip_popup_size(-4, -2, 16, 10, 0, 240), (16, 10));
+        assert_eq!(tip_draw_flags(true), DT_CENTER | DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS);
+        assert_eq!(tip_draw_flags(false), DT_LEFT | DT_NOPREFIX | DT_WORDBREAK | DT_END_ELLIPSIS);
     }
 }
